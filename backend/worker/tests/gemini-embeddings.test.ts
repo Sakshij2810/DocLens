@@ -20,9 +20,17 @@ test("embeds documents in batches and preserves input order", async () => {
 
   const service = new GeminiEmbeddings(
     fakeClient(async ({ contents }) => {
-      calls.push(contents);
+      const documents =
+        typeof contents === "string"
+          ? [contents]
+          : contents.map((content) =>
+              content.parts.map((part) => part.text).join(""),
+            );
+
+      calls.push(documents);
+
       return {
-        embeddings: contents.map((content) => ({
+        embeddings: documents.map((content) => ({
           values: vector(content.length),
         })),
       };

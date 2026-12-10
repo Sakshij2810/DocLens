@@ -77,6 +77,15 @@ async function createFixture(
       [versionId, userId, options.maxAttempts ?? 3],
     );
 
+    if (options.activeVersion) {
+      await client.query(
+        `UPDATE ingestion_jobs
+         SET status = 'completed'
+         WHERE id = $1`,
+        [job.rows[0]!.id],
+      );
+    }
+
     await client.query("COMMIT");
 
     return {
