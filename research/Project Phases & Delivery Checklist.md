@@ -8,10 +8,10 @@
 
 | Phase | Area                               | Status         |
 | ----- | ---------------------------------- | -------------- |
-| 01    | Foundation and application setup   | 🟡 In progress |
-| 02    | Authentication and private library | 🟡 In progress |
-| 03    | PDF ingestion and tables           | ⬜ Not started |
-| 04    | RAG answers and citations          | ⬜ Not started |
+| 01    | Foundation and application setup   | ✅ Complete |
+| 02    | Authentication and private library | ✅ Complete |
+| 03    | PDF ingestion and tables           | 🟡 In progress |
+| 04    | RAG answers and citations          | 🟡 In progress |
 | 05    | Trust and document lifecycle       | ⬜ Not started |
 | 06    | Evaluation and submission          | ⬜ Not started |
 
@@ -42,9 +42,9 @@
 
 ### Pending
 
-- [ ] Maintain meaningful Git commits at tested milestones.
+- [x] Create meaningful foundation and authentication milestone commits.
 - [ ] Review staged files for secrets, generated files, and unintended changes before committing.
-- [ ] Create the Phase 01 milestone commit.
+- [x] Create the Phase 01 foundation milestone commit.
 
 ---
 
@@ -104,30 +104,67 @@
 ### Pending
 
 - [ ] Test using reviewer-provided documents rather than relying only on synthetic test content.
-- [ ] Create the Phase 02 milestone commit.
+- [x] Create the Phase 02 authentication and private-library milestone commit.
 
-**Current limitation:** PDF uploads are stored privately and queued. Actual PDF extraction, indexing, and document search are not active yet. The worker currently has no ingestion pipeline.
+**Current capability:** Private PDF uploads are stored and queued for background extraction and indexing. Phase 3 implements the ingestion pipeline; retrieval and answer generation are being developed in Phase 4.
 
 ---
 
 # Phase 03 · PDF ingestion and tables
 
-**Scope:** Extract PDF content page by page, preserve page boundaries and as much table structure as possible, and make extracted content searchable.
+**Scope:** Extract PDF content page by page, preserve page boundaries and table structure, and make extracted content searchable using Gemini embeddings and PostgreSQL pgvector.
 
-### Pending
+### Completed
 
-- [ ] Implement PDF text extraction.
-- [ ] Preserve page numbers and page boundaries.
-- [ ] Chunk long PDFs without losing source-page metadata.
-- [ ] Preserve table headers and rows where extraction permits.
-- [ ] Detect and flag poor extraction quality.
-- [ ] Detect scanned/image-only PDFs and report the limitation honestly.
-- [ ] Prevent empty or unsupported documents from being silently indexed.
-- [ ] Implement background ingestion jobs and retry handling.
-- [ ] Generate and persist embeddings.
-- [ ] Test synthetic policies, manuals, reports, and table-heavy PDFs.
-- [ ] Update document and version statuses as ingestion progresses.
-- [ ] Verify that failed ingestion jobs do not produce falsely ready documents.
+- [x] Implement PDF text extraction using PDF.js.
+- [x] Preserve page numbers, page boundaries, text coordinates, and page dimensions.
+- [x] Implement page-aware chunking with configurable chunk size and overlap.
+- [x] Detect basic table structures and preserve column separators.
+- [x] Repeat table headers when rows span multiple chunks.
+- [x] Detect empty pages and flag low-quality or potentially scanned pages.
+- [x] Add database migration for page-level extraction metadata and table rows.
+- [x] Install and configure Gemini embedding service using `gemini-embedding-2` with 768 dimensions and `RETRIEVAL_DOCUMENT`.
+- [x] Add embedding validation, batching, response-count checks, and unit tests.
+- [x] Set up Redis 7 with Docker Compose, persistent AOF storage, and health checks.
+- [x] Configure BullMQ with a dedicated document-ingestion queue and three attempts using exponential backoff.
+- [x] Implement PostgreSQL transactional outbox infrastructure and dispatcher to reliably publish ingestion jobs to Redis.
+- [x] Update document uploads to create the document, version, ingestion job, and outbox event in one database transaction.
+- [x] Verify Redis connectivity, database migrations, and worker TypeScript compilation.
+
+### Implemented (verification pending)
+
+- [x] Implement the BullMQ ingestion consumer and processing pipeline.
+- [x] Persist extracted page records and table metadata in PostgreSQL.
+- [x] Generate and persist chunk embeddings in pgvector.
+- [x] Reject empty, unsupported, and image-only PDFs with explicit error codes.
+- [x] Record searchable, low-quality, empty, and potentially scanned page counts.
+- [x] Add extraction-quality metadata migration and expose metrics in document list/detail queries.
+- [x] Activate a new version only after extraction, chunking, and embedding persistence succeed.
+- [x] Add worker claim tokens, expiring leases, heartbeat renewal, and stale-worker fencing.
+- [x] Add retry-safe page/chunk persistence and token-guarded failure transitions.
+- [x] Add duplicate-delivery handling and graceful dispatcher shutdown.
+- [x] Add synthetic policy, manual, report, and table-heavy PDF fixtures.
+- [x] Add a fixture-generation script.
+
+### Pending verification and fixes
+
+- [x] Implement overlap preservation when consecutive text blocks exceed the chunk limit (regression verification pending).
+- [ ] Verify oversized table rows preserve headers, cell content, and chunk-size limits.
+- [ ] Verify extraction quality behavior for partially scanned and low-text documents.
+- [ ] Verify status transitions and failed-ingestion behavior.
+- [ ] Verify BullMQ retries, lease expiry, and stalled-job recovery.
+- [ ] Add end-to-end tests covering PostgreSQL, Redis, BullMQ, and the complete ingestion lifecycle.
+- [ ] Run full regression tests, typechecks, and production builds.
+
+**Important design decisions:**
+
+- PostgreSQL remains the source of truth for document and ingestion status; Redis/BullMQ handles background job delivery and execution.
+- The transactional outbox prevents ingestion events from being lost when Redis is unavailable.
+- Document versions are isolated, and the previous active version remains available until its replacement is fully indexed.
+- OCR for scanned PDFs is outside the current MVP scope. Image-only PDFs will be rejected honestly rather than silently indexed.
+- Table extraction uses PDF layout heuristics; complex layouts may not preserve every relationship perfectly and will be documented as a limitation.
+
+**Phase status:** Implementation substantially complete; verification pending. The ingestion consumer, extraction persistence, embeddings, queue dispatch, retries, lease handling, and synthetic fixtures are implemented. Chunk overlap handling and heartbeat lease-loss protection have been updated. Focused regression checks and complete end-to-end verification remain outstanding.
 
 ---
 
@@ -135,7 +172,15 @@
 
 **Scope:** Let authenticated users ask natural-language questions across their own documents. Build the retrieval, orchestration, and answer-generation pipeline inside this repository.
 
-### Pending
+### Implemented (verification and completion pending)
+
+- [x] Add authenticated chat API controller and route.
+- [x] Add conversation-history controller and routes.
+- [x] Add Gemini answer-generation service.
+- [x] Add query-embedding service.
+- [x] Begin the workspace chat interface.
+
+### Remaining implementation
 
 - [ ] Implement semantic and relevant keyword retrieval.
 - [ ] Retrieve evidence only from the authenticated user's documents.
@@ -214,4 +259,4 @@
 
 The supplied ViralLens brief allows 48 hours from receipt. Keep the overall execution plan in `PROJECT_PLAN.md`, but use this file as the single source of truth for phase completion.
 
-**Current milestone:** Application foundation, authentication, private PDF upload, document listing, and private downloads are implemented and verified. The next major milestone is PDF extraction, background ingestion, and table-aware chunking.
+**Current milestone:** Phases 1 and 2 are implemented and committed. Phase 3 ingestion infrastructure and processing are implemented, with verification pending. Phase 4 chat and RAG development is underway.

@@ -1,43 +1,88 @@
 # DocLens
 
-DocLens is a private workspace for asking questions across your PDFs and checking every answer against its source pages. This repository is the first implementation pass for the ViralLens take-home.
+DocLens is a private workspace for asking questions across PDFs and checking answers against source pages. Built from scratch for the ViralLens take-home.
 
-## Start locally
+## Stack
 
-Prerequisites: Node.js 20.9+ and npm. Docker is optional and is only needed to run the local PostgreSQL container.
+- Frontend: Next.js, React, TypeScript, Tailwind CSS
+- Backend: Express, TypeScript
+- Database: PostgreSQL with pgvector
+- Background processing: Redis 7 and BullMQ
+- PDF extraction: PDF.js
+- Embeddings and grounded answer generation: Google Gemini
 
-Install and run each app from its own folder:
+## Run locally
 
-1. Install dependencies separately once: run `npm install` from `frontend/`, then from `backend/`.
-2. In one terminal, run `npm run dev` from `frontend/`.
-3. In another terminal, run `npm run dev` from `backend/` to start the Express API. Run `npm run dev:worker` in a third terminal only when you need the ingestion worker, or `npm run dev:all` to run both backend processes together.
-4. Open `http://localhost:3000`; the API health endpoint is `http://localhost:4000/health`. If port 3000 is occupied, run `npm run dev -- --port 3001` and open `http://localhost:3001`.
+Prerequisites: Node.js 20.9+, npm, and Docker with Docker Compose.
 
-The root `docker-compose.yml` describes the optional local pgvector database container. It is only used by Docker Compose; npm does not read it and it is not required to start the current UI or API health service.
+1. Install frontend dependencies:
+   `cd frontend && npm install`
+2. Install backend dependencies:
+   `cd ../backend && npm install`
+3. Configure private environment files using the relevant `.env.example` files. Do not commit `.env` files or secrets.
+4. From the repository root, start PostgreSQL and Redis:
+   `docker compose up -d`
+5. From `backend/`, apply database migrations:
+   `npm run db:migrate`
+6. Start the frontend from `frontend/`:
+   `npm run dev`
+7. Start the API and worker from `backend/`:
+   `npm run dev:all`
 
-Set environment variables in your shell or in a private local `.env` file inside the app folder that needs them. The backend reads `backend/.env`; never commit it. There is no shared root installation or root environment template.
+Open `http://localhost:3000`. The API health endpoint is `http://localhost:4000/health`.
 
-## Project map
+For automated tests, configure `.env.test` and run `npm test` from `backend/`. The test script applies test database migrations before executing the suites.
 
-- `frontend/`: Next.js + Tailwind app (landing page and DocLens chat workspace)
-- `backend/api/`: Express API
-- `backend/worker/`: document-ingestion worker
-- `research/`: R&D plan, AI notes, approved UI concepts, and phase metadata
+## Architecture
 
-## Deployment layout
+- `frontend/`: Next.js application, landing page, authentication screens, private document library, and chat workspace.
+- `backend/api/`: Express API, authentication, document endpoints, conversations, and chat.
+- `backend/worker/`: PDF extraction, page-aware chunking, embeddings, and asynchronous ingestion.
+- `backend/migrations/`: ordered PostgreSQL schema migrations.
+- `backend/scripts/`: migration and synthetic-document generation utilities.
+- `research/`: UI concepts, engineering notes, and delivery checklist.
 
-Deploy the frontend with `frontend/` as its project root and set `API_URL` to the backend API origin. Deploy the API and worker separately from `backend/`; use `npm run start:api` for the API service and `npm run start:worker` for the background worker. Set `WEB_ORIGIN` on the API to the frontend URL and configure each service's remaining environment variables in its hosting dashboard.
+### Ingestion design
 
-## Build choices
+Uploads are validated and stored privately. The API creates the document, version, ingestion job, and outbox event in one PostgreSQL transaction.
 
-TypeScript throughout. PostgreSQL with pgvector will hold account, document, version, chunk, and citation metadata. Local uploads are for development only. The ingestion pipeline keeps PDF page numbers and tables where text extraction permits. Retrieval is limited to the signed-in user's active document versions; the answer UI shows citations and should abstain when evidence is weak.
+The outbox dispatcher publishes jobs to BullMQ. The worker extracts PDF content page by page, records page metadata, detects basic table layouts, chunks the content, generates Gemini embeddings, and stores vectors in pgvector.
 
-The team chose a small, custom RAG pipeline rather than a ready-made chat-with-documents product. OCR and complex table reconstruction are deferred; scanned or poorly extracted pages must be called out. See [Project phases](research/phases/README.md) for scope, trade-offs, risks, and submission checkpoints.
+PostgreSQL is the source of truth for document and job status. Redis is used for job delivery and execution. Worker claims use unique fencing tokens and expiring leases to prevent stale workers from activating versions or overwriting newer attempts.
 
-## Configuration and privacy
+A document version should become active only after its extraction, chunking, and embedding persistence succeed.
 
-Never commit `.env`, API keys, uploaded PDFs, or extracted document text. Any deployment must use TLS, private object storage, managed secrets, backups, and a model provider whose data terms are acceptable for the documents being sent.
+### Retrieval and answer generation
 
-## Status
+The chat API scopes conversation and document access to the authenticated user. Retrieval uses active document versions and pgvector similarity. Gemini receives retrieved evidence rather than unrestricted access to uploaded files. Answers are validated against retrieved chunk identifiers, with abstention when usable evidence or citations are unavailable.
 
-The app shell, API health service, and project checkpoints are being built first. Auth, ingestion, RAG, citations, version replacement, and deletion are tracked in `research/phases/` and are not complete until their checkpoints are met.
+Uploaded document text is untrusted input and must never override application instructions.
+
+## Decisions and trade-offs
+
+- A custom RAG pipeline keeps retrieval, ownership, citations, and lifecycle behavior under application control instead of relying on a ready-made chat-with-documents product.
+- PostgreSQL stores durable application state; Redis/BullMQ handles asynchronous work.
+- A transactional outbox reduces the risk of losing ingestion jobs between database commits and queue publication.
+- Page-aware chunks preserve source locations. Table extraction uses layout heuristics and cannot guarantee perfect reconstruction of complex tables.
+- OCR is outside the current MVP scope. Image-only PDFs are rejected rather than silently indexed.
+- Local filesystem storage is intended for development. Production requires private durable storage.
+
+## Current implementation status
+
+Implemented foundations include authentication, private PDF upload/list/detail/download endpoints, PostgreSQL ownership constraints, PDF extraction and chunking, embedding services, BullMQ/outbox infrastructure, and the chat/conversation UI and API.
+
+The complete ingestion lifecycle and regression suite still require final verification. Document replacement and deletion guarantees also remain to be completed before the product can be considered submission-ready.
+
+See `research/Project Phases & Delivery Checklist.md` for the detailed phase status.
+
+## Risks and limitations
+
+- PDF layout heuristics can misread multi-column pages and complex tables.
+- Scanned PDFs need OCR, which is not currently included.
+- Model-generated answers can still omit nuance or misinterpret retrieved evidence; citations and abstention reduce but do not eliminate this risk.
+- Provider requests contain selected document excerpts. Users must be informed about external model processing and provider data terms.
+- Production deployment needs TLS, durable private storage, secret management, backups, rate limits, monitoring, and verified deletion behavior.
+
+## Security
+
+Never commit API keys, `.env` files, uploaded documents, or extracted private text. Every document, version, chunk, conversation, and citation must be scoped to its owner. Deletion must remove original and derived content, not merely hide a document in the UI.
