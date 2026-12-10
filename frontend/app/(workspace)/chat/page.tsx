@@ -6,7 +6,10 @@ import { useRouter } from "next/navigation";
 import {
   CheckCircle2,
   Clock3,
+  Download,
+  Eye,
   FileText,
+  EyeOff,
   FolderOpen,
   LockKeyhole,
   LogOut,
@@ -46,6 +49,7 @@ type DocumentRecord = {
 
 type WorkspaceView = "conversations" | "documents";
 type Citation = {
+  documentId?: string;
   filename: string;
   pageStart: number;
   pageEnd: number;
@@ -137,7 +141,43 @@ export default function ChatPage() {
   const [sending, setSending] = useState(false);
   const [chatError, setChatError] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
+  const [sourcePanelWidth, setSourcePanelWidth] = useState(520);
+  const [sourcePanelOpen, setSourcePanelOpen] = useState(false);
+  const [isResizingSources, setIsResizingSources] = useState(false);
+  const [activeSourceKey, setActiveSourceKey] = useState("");
 
+  useEffect(() => {
+    if (view !== "conversations") setSourcePanelOpen(false);
+  }, [view]);
+  const sourceCardRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+  useEffect(() => {
+    if (!isResizingSources || !sourcePanelOpen || view !== "conversations") return;
+
+    const handlePointerMove = (event: PointerEvent) => {
+      const sidebarWidth = desktopSidebarOpen ? 245 : 0;
+      const maxWidth = Math.min(900, window.innerWidth - sidebarWidth - 428);
+      const nextWidth = window.innerWidth - event.clientX;
+      setSourcePanelWidth(Math.max(360, Math.min(maxWidth, nextWidth)));
+    };
+
+    const stopResizing = () => setIsResizingSources(false);
+
+    window.addEventListener("pointermove", handlePointerMove);
+    window.addEventListener("pointerup", stopResizing);
+    window.addEventListener("pointercancel", stopResizing);
+
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+
+    return () => {
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerup", stopResizing);
+      window.removeEventListener("pointercancel", stopResizing);
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+    };
+  }, [isResizingSources, desktopSidebarOpen, sourcePanelOpen, view]);
 
   const loadDocuments = useCallback(async (silent = false) => {
     if (!silent) setDocumentsLoading(true);
@@ -456,8 +496,35 @@ export default function ChatPage() {
 
   const readyCount = documents.filter((document) => document.status === "ready").length;
 
+  const sourceEntries: Array<Citation & { sourceKey: string }> = [];
+  for (const message of messages) {
+    if (message.role !== "assistant" || !message.citations) continue;
+    for (const citation of message.citations) {
+      const sourceKey = `${citation.documentId ?? citation.filename}-${citation.pageStart}-${citation.pageEnd}`;
+      if (!sourceEntries.some((source) => source.sourceKey === sourceKey)) {
+        sourceEntries.push({ ...citation, sourceKey });
+      }
+    }
+  }
+
+  const scrollToSource = (citation: Citation) => {
+    const sourceKey = `${citation.documentId ?? citation.filename}-${citation.pageStart}-${citation.pageEnd}`;
+    setActiveSourceKey(sourceKey);
+    setSourcePanelOpen(true);
+
+    // Wait for the preview panel to mount before scrolling to its source card.
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        sourceCardRefs.current[sourceKey]?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      });
+    });
+  };
+
   return (
-    <main className={`grid min-h-screen bg-[#080808] text-neutral-100 ${
+    <main className={`grid h-dvh min-h-0 overflow-hidden bg-[#080808] text-neutral-100 ${
       desktopSidebarOpen ? "lg:grid-cols-[14.75rem_minmax(0,1fr)]" : "lg:grid-cols-1"
     }`}>
       {mobileSidebarOpen && (
@@ -468,11 +535,11 @@ export default function ChatPage() {
           className="fixed inset-0 z-40 bg-black/60 lg:hidden"
         />
       )}
-      <aside className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col overflow-y-auto border-r border-white/10 bg-[#0f0f0f] p-5 pb-24 transition-transform duration-300 lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:w-auto lg:translate-x-0 lg:border-r-0 ${
+      <aside className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col overflow-hidden border-r border-white/10 bg-[#0f0f0f] p-5 pb-24 transition-transform duration-300 lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:w-auto lg:translate-x-0 lg:border-r-0 ${
       `${mobileSidebarOpen ? "translate-x-0" : "-translate-x-full"} ${desktopSidebarOpen ? "lg:flex" : "lg:hidden"}`
     }`}>
         <div className="mb-8 flex items-center justify-between gap-3">
-          <Link href="/" className="flex items-center gap-3 text-lg font-bold tracking-tight">
+          <Link href="/" className="flex items-center gap-3 text-base font-bold tracking-tight">
           <LensMark />
             <span>DocLens</span>
           </Link>
@@ -488,19 +555,19 @@ export default function ChatPage() {
 
         <button
           onClick={startNewConversation}
-          className="flex h-10 items-center gap-3 rounded-full border border-white/30 bg-white/[0.04] px-4 text-left text-xs uppercase tracking-wider text-white transition hover:bg-white/10"
+          className="flex h-9 items-center gap-2.5 rounded-full border border-white/30 bg-white/[0.04] px-4 text-left text-xs uppercase tracking-wider text-white transition hover:bg-white/10"
         >
           <Plus size={16} />
           <span className="inline">New question</span>
         </button>
 
-        <p className="mb-3 mt-8 px-2 text-xs uppercase tracking-widest text-neutral-500">
+        <p className="mb-2 mt-6 px-2 text-[10px] uppercase tracking-widest text-neutral-500">
           Workspace
         </p>
         <nav className="grid gap-1">
           <button
             onClick={() => setView("documents")}
-            className={`flex items-center gap-3 rounded-lg px-3 py-3 text-left text-sm transition ${
+            className={`flex items-center gap-3 rounded-lg px-2.5 py-2 text-left text-xs transition ${
               view === "documents"
                 ? "border border-white/30 bg-white/10 text-white"
                 : "text-neutral-400 hover:bg-white/5 hover:text-white"
@@ -511,7 +578,7 @@ export default function ChatPage() {
           </button>
           <button
             onClick={() => setView("conversations")}
-            className={`flex items-center gap-3 rounded-lg px-3 py-3 text-left text-sm transition ${
+            className={`flex items-center gap-3 rounded-lg px-2.5 py-2 text-left text-xs transition ${
               view === "conversations"
                 ? "border border-white/30 bg-white/10 text-white"
                 : "text-neutral-400 hover:bg-white/5 hover:text-white"
@@ -522,58 +589,20 @@ export default function ChatPage() {
           </button>
         </nav>
 
-        <div className="mt-8 border-t border-white/10 pt-5">
-          <div className="mb-3 flex items-center justify-between px-2">
-            <p className="text-xs uppercase tracking-widest text-neutral-500">
-              Your documents
-            </p>
-            <span className="text-xs text-neutral-500">{documents.length}</span>
-          </div>
-
-          {documents.length === 0 && !documentsLoading ? (
-            <p className="px-2 py-3 text-xs leading-relaxed text-neutral-500">
-              No documents uploaded yet
-            </p>
-          ) : (
-            <div className="grid gap-1">
-              {documents.slice(0, 5).map((document) => (
-                <button
-                  key={document.id}
-                  onClick={() => setView("documents")}
-                  className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-lg px-2 py-2 text-left transition hover:bg-white/5"
-                  title={document.filename}
-                >
-                  <span className="rounded border border-white/40 px-1 py-1 text-[9px] text-white">
-                    PDF
-                  </span>
-                  <span className="min-w-0 truncate text-xs text-neutral-300">
-                    {document.filename}
-                  </span>
-                  <span
-                    className={`size-1.5 rounded-full ${
-                      (document.version_status ?? document.status) === "ready" ? "bg-white" : "bg-neutral-500"
-                    }`}
-                  />
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="mt-6 border-t border-white/10 pt-5">
-          <div className="mb-3 flex items-center justify-between">
+        <div className="mt-6 flex min-h-0 flex-1 flex-col border-t border-white/10 pt-5">
+          <div className="mb-3 flex shrink-0 items-center justify-between">
             <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500">Recent conversations</p>
             <span className="text-xs text-neutral-600">{conversations.length}</span>
           </div>
           {conversations.length === 0 ? (
             <p className="text-xs leading-5 text-neutral-500">Your questions will appear here.</p>
           ) : (
-            <div className="space-y-1">
+            <div className="min-h-0 flex-1 space-y-1 overflow-y-auto pr-1">
               {conversations.slice(0, 8).map((conversation) => (
                 <button
                   key={conversation.id}
                   onClick={() => void openConversation(conversation.id)}
-                  className={`w-full truncate rounded-lg px-3 py-2 text-left text-sm transition ${
+                  className={`w-full truncate rounded-lg px-2.5 py-1.5 text-left text-[11px] transition ${
                     activeConversationId === conversation.id
                       ? "bg-white/10 text-white"
                       : "text-neutral-400 hover:bg-white/5 hover:text-white"
@@ -592,8 +621,8 @@ export default function ChatPage() {
               {user.email.slice(0, 1)}
             </span>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">{user.email}</p>
-              <p className="mt-1 text-xs text-neutral-500">Private workspace</p>
+              <p className="truncate text-[11px] font-medium">{user.email}</p>
+              <p className="mt-1 text-[10px] text-neutral-500">Private workspace</p>
             </div>
           </div>
           <button
@@ -606,7 +635,7 @@ export default function ChatPage() {
         </div>
       </aside>
 
-      <section className="flex min-w-0 flex-col">
+      <section className="flex h-full min-h-0 min-w-0 flex-col">
         <header className="sticky top-0 z-30 flex min-h-16 flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-[#0e0e0e]/90 px-5 py-4 sm:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button
@@ -635,16 +664,39 @@ export default function ChatPage() {
             </p>
           </div>
           <div className="flex items-center gap-2 text-xs text-neutral-400">
+            {view === "conversations" && (
+              <button
+                type="button"
+                onClick={() => setSourcePanelOpen((open) => !open)}
+                aria-expanded={sourcePanelOpen}
+                aria-label={sourcePanelOpen ? "Close document preview" : "Open document preview"}
+                title={sourcePanelOpen ? "Close document preview" : "Open document preview"}
+                className="flex items-center gap-2 rounded-full border border-white/20 px-3 py-2 transition hover:bg-white/10 hover:text-white"
+              >
+                {sourcePanelOpen ? <EyeOff size={15} /> : <Eye size={15} />}
+                <span className="hidden sm:inline">
+                  {sourcePanelOpen ? "Hide preview" : "Show preview"}
+                </span>
+              </button>
+            )}
             <LockKeyhole size={14} />
             <span className="hidden sm:inline">Private workspace</span>
             <Settings2 size={16} className="ml-3" />
           </div>
         </header>
 
-        <div className="grid flex-1 lg:grid-cols-[minmax(0,1fr)_18rem]">
-          <section className="flex min-w-0 flex-col border-white/10 lg:border-r">
+        <div
+          className="grid min-h-0 flex-1 overflow-hidden"
+          style={{
+            gridTemplateColumns:
+              view === "conversations" && sourcePanelOpen
+                ? `minmax(0, 1fr) 8px ${sourcePanelWidth}px`
+                : "minmax(0, 1fr)",
+          }}
+        >
+          <section className="flex min-h-0 min-w-0 flex-col overflow-hidden border-white/10 lg:border-r">
             {view === "documents" ? (
-              <div className="flex flex-1 flex-col px-5 py-8 sm:px-8 lg:px-10">
+              <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 py-8 sm:px-8 lg:px-10">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
                     <p className="text-xs uppercase tracking-widest text-neutral-500">
@@ -798,20 +850,32 @@ export default function ChatPage() {
                             {statusLabel(document.version_status ?? document.status)}
                           </span>
                           <a
-                            href={`/api/documents/${document.id}/file`}
-                            className="text-xs text-neutral-300 underline decoration-white/30 underline-offset-4 transition hover:text-white"
+                            href={`/api/documents/${document.id}/file?inline=1`}
+                            target="_blank"
+                            rel="noreferrer"
+                            aria-label={`Preview ${document.filename}`}
+                            title="Preview PDF"
+                            className="grid size-8 place-items-center rounded-lg text-neutral-400 transition hover:bg-white/10 hover:text-white"
                           >
-                            Download
+                            <Eye size={16} />
+                          </a>
+                          <a
+                            href={`/api/documents/${document.id}/file`}
+                            aria-label={`Download ${document.filename}`}
+                            title="Download PDF"
+                            className="grid size-8 place-items-center rounded-lg text-neutral-400 transition hover:bg-white/10 hover:text-white"
+                          >
+                            <Download size={16} />
                           </a>
                           <button
                             type="button"
                             onClick={() => void handleDeleteDocument(document)}
                             disabled={deletingDocumentId !== null}
                             aria-label={`Delete ${document.filename}`}
-                            className="flex items-center gap-1.5 text-xs text-neutral-400 transition hover:text-white disabled:opacity-40"
+                            title={deletingDocumentId === document.id ? "Deleting" : "Delete PDF"}
+                            className="grid size-8 place-items-center rounded-lg text-neutral-400 transition hover:bg-white/10 hover:text-white disabled:opacity-40"
                           >
-                            <Trash2 size={14} />
-                            {deletingDocumentId === document.id ? "Deleting…" : "Delete"}
+                            <Trash2 size={16} />
                           </button>
                         </div>
                       </article>
@@ -833,17 +897,14 @@ export default function ChatPage() {
                     </p>
                   </div>
                   <button
-                    onClick={() => {
-                      setView("documents");
-                      setUploadError("");
-                    }}
+                    onClick={() => setSourcePanelOpen(true)}
                     className="rounded-full border border-white/25 bg-white/[0.05] px-3 py-2 text-xs text-neutral-200 transition hover:bg-white/10"
                   >
-                    View documents
+                    View sources
                   </button>
                 </div>
                 <div className="flex min-h-0 flex-1 flex-col">
-                  <div className="flex-1 space-y-6 overflow-y-auto px-5 py-8 sm:px-8">
+                  <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-5 py-8 sm:px-8">
                     {messages.length === 0 && (
                       <div className="flex min-h-full flex-col items-center justify-center text-center">
                         <LensMark />
@@ -899,11 +960,16 @@ export default function ChatPage() {
                               <div className="space-y-3">
                                 {message.citations.map((citation, index) => (
                                   <div key={`${message.id}-${index}`} className="rounded-lg bg-black/20 p-3">
-                                    <p className="text-xs font-medium text-neutral-200">
+                                    <button
+                                      type="button"
+                                      onClick={() => scrollToSource(citation)}
+                                      className="text-left text-xs font-medium text-neutral-200 underline decoration-white/25 underline-offset-4 transition hover:text-white hover:decoration-white"
+                                      title="Show this source in the document preview"
+                                    >
                                       {citation.filename} · {citation.pageStart === citation.pageEnd
                                         ? `Page ${citation.pageStart}`
                                         : `Pages ${citation.pageStart}–${citation.pageEnd}`}
-                                    </p>
+                                    </button>
                                     <p className="mt-2 text-xs leading-5 text-neutral-400">
                                       “{citation.quote}”
                                     </p>
@@ -929,7 +995,7 @@ export default function ChatPage() {
                     )}
                   </div>
 
-                  <form onSubmit={handleSendQuestion} className="border-t border-white/10 px-5 py-4 sm:px-8">
+                  <form onSubmit={handleSendQuestion} className="shrink-0 border-t border-white/10 bg-[#080808] px-5 py-4 sm:px-8">
                     <div className="mx-auto flex max-w-4xl items-end gap-3 rounded-2xl border border-white/15 bg-white/[0.04] p-3">
                       <textarea
                         value={question}
@@ -972,53 +1038,75 @@ export default function ChatPage() {
             )}
           </section>
 
-          <aside className="hidden border-l border-white/10 bg-white/[0.025] p-6 lg:block">
-            {(() => {
-              const latestAnswer = [...messages].reverse().find((message) => message.role === "assistant");
-              const sources = latestAnswer?.citations ?? [];
-              return (
-                <>
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-xs font-semibold uppercase tracking-wider">Sources</h2>
-                    <span className="text-xs text-neutral-500">{sources.length} cited</span>
-                  </div>
-                  {sources.length === 0 ? (
-                    <p className="mt-3 text-xs leading-relaxed text-neutral-500">
-                      Citations from your latest answer will appear here.
-                    </p>
-                  ) : (
-                    <div className="mt-5 space-y-3">
-                      {sources.map((source, index) => (
-                        <div key={`${source.filename}-${index}`} className="rounded-xl border border-white/10 bg-white/[0.04] p-4">
-                          <p className="break-words text-xs font-medium text-neutral-200">{source.filename}</p>
-                          <p className="mt-1 text-xs text-neutral-500">
-                            {source.pageStart === source.pageEnd
-                              ? `Page ${source.pageStart}`
-                              : `Pages ${source.pageStart}–${source.pageEnd}`}
-                          </p>
-                          <p className="mt-3 text-xs leading-5 text-neutral-400">“{source.quote}”</p>
-                        </div>
-                      ))}
+          {view === "conversations" && sourcePanelOpen && (
+            <>
+          <div
+            role="separator"
+            aria-label="Resize document preview"
+            aria-orientation="vertical"
+            onPointerDown={(event) => {
+              event.preventDefault();
+              setIsResizingSources(true);
+            }}
+            className="hidden cursor-col-resize touch-none items-center justify-center bg-white/[0.025] transition hover:bg-white/10 lg:flex"
+            title="Drag to resize chat and document preview"
+          >
+            <span className="h-12 w-1 rounded-full bg-white/20" />
+          </div>
+
+          <aside className="hidden min-h-0 overflow-y-auto border-l border-white/10 bg-[#101010] p-4 lg:block">
+            <div className="sticky top-0 z-10 -mx-4 -mt-4 mb-4 flex items-center justify-between border-b border-white/10 bg-[#101010] px-5 py-4">
+              <h2 className="text-xs font-semibold uppercase tracking-wider">Document preview</h2>
+              <span className="text-xs text-neutral-500">{sourceEntries.length} cited</span>
+            </div>
+
+            {sourceEntries.length === 0 ? (
+              <p className="mt-3 text-xs leading-relaxed text-neutral-500">
+                Citations from your answers will appear here.
+              </p>
+            ) : (
+              <div className="space-y-5">
+                {sourceEntries.map((source) => (
+                  <div
+                    key={source.sourceKey}
+                    ref={(element) => {
+                      sourceCardRefs.current[source.sourceKey] = element;
+                    }}
+                    className={`scroll-mt-20 rounded-xl border p-3 transition ${
+                      activeSourceKey === source.sourceKey
+                        ? "border-white/60 bg-white/[0.08]"
+                        : "border-white/10 bg-white/[0.035]"
+                    }`}
+                  >
+                    <div className="mb-3">
+                      <p className="break-words text-sm font-medium text-neutral-100">
+                        {source.filename}
+                      </p>
+                      <p className="mt-1 text-xs text-neutral-500">
+                        {source.pageStart === source.pageEnd
+                          ? `Page ${source.pageStart}`
+                          : `Pages ${source.pageStart}–${source.pageEnd}`}
+                      </p>
                     </div>
-                  )}
-                  <div className="mt-6 rounded-xl border border-white/15 bg-white/[0.04] p-4">
-                    <p className="text-sm font-medium">Evidence first</p>
-                    <p className="mt-2 text-xs leading-relaxed text-neutral-400">
-                      Verify important decisions against the original document and cited page.
-                    </p>
+                    {source.documentId ? (
+                      <iframe
+                        key={`${source.documentId}-${source.pageStart}`}
+                        src={`/api/documents/${encodeURIComponent(source.documentId)}/file?inline=1#page=${source.pageStart}`}
+                        title={`${source.filename}, page ${source.pageStart}`}
+                        className="h-[calc(100dvh-190px)] min-h-[520px] w-full rounded-lg border border-white/15 bg-white"
+                      />
+                    ) : (
+                      <p className="rounded-lg border border-white/10 p-4 text-xs text-neutral-400">
+                        PDF preview unavailable for this older citation.
+                      </p>
+                    )}
                   </div>
-                  <div className="mt-4 rounded-xl border border-white/15 bg-white/[0.04] p-4">
-                    <div className="flex items-center gap-2 text-xs text-neutral-300">
-                      <Sparkles size={14} />
-                      Current library
-                    </div>
-                    <p className="mt-3 text-2xl font-semibold tabular-nums">{documents.length}</p>
-                    <p className="mt-1 text-xs text-neutral-500">Private PDF documents</p>
-                  </div>
-                </>
-              );
-            })()}
+                ))}
+              </div>
+            )}
           </aside>
+            </>
+          )}
         </div>
       </section>
     </main>

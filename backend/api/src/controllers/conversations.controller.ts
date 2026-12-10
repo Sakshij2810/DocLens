@@ -42,6 +42,7 @@ export async function getConversation(request: Request, response: Response) {
             COALESCE(
               json_agg(
                 json_build_object(
+                  'documentId', document.id,
                   'filename', document.filename,
                   'pageStart', citation.page_start,
                   'pageEnd', citation.page_end,

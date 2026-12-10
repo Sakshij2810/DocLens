@@ -229,6 +229,7 @@ export async function askQuestion(request: Request, response: Response) {
     }
 
     const citations: Array<{
+      documentId: string;
       filename: string;
       pageStart: number;
       pageEnd: number;
@@ -241,6 +242,7 @@ export async function askQuestion(request: Request, response: Response) {
       // readiness and deletion state at the time the citation is saved.
       const inserted = await client.query<{
         chunk_id: string;
+        document_id: string;
         filename: string;
         page_start: number;
         page_end: number;
@@ -286,6 +288,7 @@ export async function askQuestion(request: Request, response: Response) {
          )
          SELECT
            inserted.chunk_id,
+           document.id AS document_id,
            document.filename,
            inserted.page_start,
            inserted.page_end,
@@ -308,6 +311,7 @@ export async function askQuestion(request: Request, response: Response) {
         }
 
         citations.push({
+          documentId: citation.document_id,
           filename: citation.filename,
           pageStart: citation.page_start,
           pageEnd: citation.page_end,

@@ -263,6 +263,21 @@ export async function downloadDocument(request: Request, response: Response) {
       return response.status(404).json({ error: "Document file not found." });
     }
 
+    if (request.query.inline === "1") {
+      response
+        .type("application/pdf")
+        .setHeader(
+          "Content-Disposition",
+          `inline; filename*=UTF-8''${encodeURIComponent(document.filename)}`,
+        );
+
+      return response.sendFile(filePath, (error) => {
+        if (error && !response.headersSent) {
+          response.status(404).json({ error: "Document file not found." });
+        }
+      });
+    }
+
     return response.download(filePath, document.filename, (error) => {
       if (error && !response.headersSent) {
         response.status(404).json({ error: "Document file not found." });
