@@ -13,18 +13,17 @@ Prerequisites: Node.js 20.9+, pnpm, and Docker.
 
 ## Project map
 
-- `apps/web`: Next.js + Tailwind app (landing page and DocLens chat workspace)
-- `apps/api`: Express API
-- `apps/worker`: document-ingestion worker
+- `frontend/`: Next.js + Tailwind app (landing page and DocLens chat workspace)
+- `backend/api/`: Express API
+- `backend/worker/`: document-ingestion worker
 - `packages/shared`: shared TypeScript contracts
-- `docs/`: architecture and AI-assistance notes
-- `phases/`: concise phases and acceptance checkpoints mapped to the supplied brief
+- `research/`: R&D plan, AI notes, approved UI concepts, and phase metadata
 
 ## Build choices
 
 TypeScript throughout. PostgreSQL with pgvector will hold account, document, version, chunk, and citation metadata. Local uploads are for development only. The ingestion pipeline keeps PDF page numbers and tables where text extraction permits. Retrieval is limited to the signed-in user's active document versions; the answer UI shows citations and should abstain when evidence is weak.
 
-The team chose a small, custom RAG pipeline rather than a ready-made chat-with-documents product. OCR and complex table reconstruction are deferred; scanned or poorly extracted pages must be called out. See [Project phases](phases/README.md) for scope, trade-offs, risks, and submission checkpoints.
+The team chose a small, custom RAG pipeline rather than a ready-made chat-with-documents product. OCR and complex table reconstruction are deferred; scanned or poorly extracted pages must be called out. See [Project phases](research/phases/README.md) for scope, trade-offs, risks, and submission checkpoints.
 
 ## Configuration and privacy
 
@@ -32,4 +31,4 @@ Never commit `.env`, API keys, uploaded PDFs, or extracted document text. `.env.
 
 ## Status
 
-The workspace, app shell, API health service, and project checkpoints are being built first. Auth, ingestion, RAG, citations, version replacement, and deletion are tracked in `phases/` and are not complete until their checkpoints are met.
+The workspace, app shell, API health service, and project checkpoints are being built first. Auth, ingestion, RAG, citations, version replacement, and deletion are tracked in `research/phases/` and are not complete until their checkpoints are met.

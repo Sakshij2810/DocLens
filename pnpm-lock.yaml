@@ -15,7 +15,7 @@ importers:
         specifier: ^5.9.3
         version: 5.9.3
 
-  apps/api:
+  backend/api:
     dependencies:
       '@doclens/shared':
         specifier: workspace:*
@@ -67,11 +67,11 @@ importers:
         specifier: ^5.9.3
         version: 5.9.3
 
-  apps/web:
+  frontend:
     dependencies:
       '@doclens/shared':
         specifier: workspace:*
-        version: link:../../packages/shared
+        version: link:../packages/shared
       lucide-react:
         specifier: ^0.468.0
         version: 0.468.0(react@19.3.1)
@@ -104,7 +104,7 @@ importers:
         specifier: ^5.9.3
         version: 5.9.3
 
-  apps/worker:
+  backend/worker:
     dependencies:
       pg:
         specifier: ^8.16.3

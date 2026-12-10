@@ -1,6 +1,6 @@
 # DocLens project phases
 
-Each phase has a short scope and checkpoints. The checklist maps to every requirement in the supplied ViralLens brief. Keep the overall 24-hour execution plan in [the planning document](../outputs/ViralLens-24-hour-plan.md); the PDF allows 48 hours from receipt.
+Each phase has a short scope and checkpoints. The checklist maps to every requirement in the supplied ViralLens brief. Keep the overall 24-hour execution plan in [the planning document](../PROJECT_PLAN.md); the PDF allows 48 hours from receipt.
 
 1. [Foundation and approved UI](01-foundation.md)
 2. [Accounts and private library](02-accounts-library.md)
