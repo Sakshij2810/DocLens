@@ -35,9 +35,39 @@ type DocumentRecord = {
   updated_at: string;
   version_number: number | null;
   version_status: string | null;
+  extraction_quality: "good" | "partial" | null;
+  searchable_page_count: number | null;
+  low_quality_page_count: number | null;
+  empty_page_count: number | null;
+  likely_scanned_page_count: number | null;
+  page_count: number | null;
 };
 
 type WorkspaceView = "conversations" | "documents";
+type Citation = {
+  filename: string;
+  pageStart: number;
+  pageEnd: number;
+  quote: string;
+  similarity?: number;
+};
+
+type ChatMessage = {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  status?: string;
+  citations?: Citation[];
+  created_at?: string;
+};
+
+type Conversation = {
+  id: string;
+  title: string;
+  updated_at: string;
+  last_message?: string;
+};
+
 
 function LensMark({ small = false }: { small?: boolean }) {
   return (
@@ -98,9 +128,17 @@ export default function ChatPage() {
   const [view, setView] = useState<WorkspaceView>("conversations");
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [question, setQuestion] = useState("");
+  const [sending, setSending] = useState(false);
+  const [chatError, setChatError] = useState("");
+  const [chatLoading, setChatLoading] = useState(false);
 
-  const loadDocuments = useCallback(async () => {
-    setDocumentsLoading(true);
+
+  const loadDocuments = useCallback(async (silent = false) => {
+    if (!silent) setDocumentsLoading(true);
     setDocumentsError("");
 
     try {
@@ -118,9 +156,48 @@ export default function ChatPage() {
     } catch {
       setDocumentsError("Unable to load your documents. Please try again.");
     } finally {
-      setDocumentsLoading(false);
+      if (!silent) setDocumentsLoading(false);
     }
   }, []);
+
+  const loadConversations = useCallback(async () => {
+    const response = await fetch("/api/conversations", {
+      credentials: "include",
+      cache: "no-store",
+    });
+    if (!response.ok) throw new Error("Conversations could not be loaded.");
+    const data = await response.json();
+    setConversations(data.conversations ?? []);
+  }, []);
+
+  const openConversation = useCallback(async (id: string) => {
+    setChatLoading(true);
+    setChatError("");
+    try {
+      const response = await fetch(`/api/conversations/${id}`, {
+        credentials: "include",
+        cache: "no-store",
+      });
+      if (!response.ok) throw new Error("This conversation could not be opened.");
+      const data = await response.json();
+      setActiveConversationId(id);
+      setMessages(data.messages ?? []);
+      setView("conversations");
+    } catch (failure) {
+      setChatError(failure instanceof Error ? failure.message : "Unable to open conversation.");
+    } finally {
+      setChatLoading(false);
+    }
+  }, []);
+
+  function startNewConversation() {
+    setActiveConversationId(null);
+    setMessages([]);
+    setQuestion("");
+    setChatError("");
+    setView("conversations");
+    setMobileSidebarOpen(false);
+  }
 
   useEffect(() => {
     let active = true;
@@ -167,12 +244,76 @@ export default function ChatPage() {
   useEffect(() => {
     if (user) void loadDocuments();
   }, [user, loadDocuments]);
+  useEffect(() => {
+    if (!user) return;
+    void loadConversations().catch(() => setChatError("Unable to load conversation history."));
+  }, [user, loadConversations]);
+
+
+  useEffect(() => {
+    const hasActiveIngestion = documents.some((document) => {
+      const status = document.version_status ?? document.status;
+      return status === "queued" || status === "processing";
+    });
+
+    if (!hasActiveIngestion) return;
+
+    const interval = window.setInterval(() => {
+      void loadDocuments(true);
+    }, 3000);
+
+    return () => window.clearInterval(interval);
+  }, [documents, loadDocuments]);
 
   useEffect(() => {
     if (window.matchMedia("(max-width: 1023px)").matches) {
       setMobileSidebarOpen(false);
     }
   }, []);
+
+  async function handleSendQuestion(event?: React.FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
+    const text = question.trim();
+    if (!text || sending) return;
+
+    setSending(true);
+    setChatError("");
+    setQuestion("");
+
+    const temporaryId = `user-${Date.now()}`;
+    setMessages((current) => [
+      ...current,
+      { id: temporaryId, role: "user", content: text },
+    ]);
+
+    try {
+      const response = await fetch("/api/chat/ask", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          question: text,
+          ...(activeConversationId ? { conversationId: activeConversationId } : {}),
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "Your question could not be answered.");
+
+      setActiveConversationId(data.conversationId);
+      setMessages((current) => [
+        ...current.filter((message) => message.id !== temporaryId),
+        { id: data.userMessageId, role: "user", content: text },
+        data.message,
+      ]);
+      await loadConversations();
+    } catch (failure) {
+      setMessages((current) => current.filter((message) => message.id !== temporaryId));
+      setQuestion(text);
+      setChatError(failure instanceof Error ? failure.message : "Unable to send your question.");
+    } finally {
+      setSending(false);
+    }
+  }
 
   async function handleLogout() {
     try {
@@ -224,7 +365,7 @@ export default function ChatPage() {
       }
 
       setUploadMessage(
-        `${data.document.filename} was uploaded. It is queued, but document processing is not active yet.`,
+        `${data.document.filename} was uploaded successfully. It is being processed and will become searchable when indexing completes.`,
       );
       setView("documents");
       await loadDocuments();
@@ -296,7 +437,7 @@ export default function ChatPage() {
         </div>
 
         <button
-          onClick={() => setView("conversations")}
+          onClick={startNewConversation}
           className="flex h-10 items-center gap-3 rounded-full border border-white/30 bg-white/[0.04] px-4 text-left text-xs uppercase tracking-wider text-white transition hover:bg-white/10"
         >
           <Plus size={16} />
@@ -363,6 +504,32 @@ export default function ChatPage() {
                       (document.version_status ?? document.status) === "ready" ? "bg-white" : "bg-neutral-500"
                     }`}
                   />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="mt-6 border-t border-white/10 pt-5">
+          <div className="mb-3 flex items-center justify-between">
+            <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500">Recent conversations</p>
+            <span className="text-xs text-neutral-600">{conversations.length}</span>
+          </div>
+          {conversations.length === 0 ? (
+            <p className="text-xs leading-5 text-neutral-500">Your questions will appear here.</p>
+          ) : (
+            <div className="space-y-1">
+              {conversations.slice(0, 8).map((conversation) => (
+                <button
+                  key={conversation.id}
+                  onClick={() => void openConversation(conversation.id)}
+                  className={`w-full truncate rounded-lg px-3 py-2 text-left text-sm transition ${
+                    activeConversationId === conversation.id
+                      ? "bg-white/10 text-white"
+                      : "text-neutral-400 hover:bg-white/5 hover:text-white"
+                  }`}
+                >
+                  {conversation.title}
                 </button>
               ))}
             </div>
@@ -560,6 +727,15 @@ export default function ChatPage() {
                                 ? ` · v${document.version_number}`
                                 : ""}
                             </p>
+                            {document.extraction_quality === "partial" && (
+                              <p className="mt-2 max-w-lg text-xs leading-relaxed text-neutral-400">
+                                Partial extraction: {document.searchable_page_count ?? 0} of {document.page_count ?? 0} pages are searchable.
+                                {(document.likely_scanned_page_count ?? 0) > 0 &&
+                                  ` ${document.likely_scanned_page_count} page(s) may be scanned images.`}
+                                {(document.low_quality_page_count ?? 0) > 0 &&
+                                  ` ${document.low_quality_page_count} page(s) have low-quality text.`}
+                              </p>
+                            )}
                           </div>
                         </div>
                         <div className="flex items-center gap-3">
@@ -584,7 +760,7 @@ export default function ChatPage() {
                 )}
 
                 <p className="mt-6 border-t border-white/10 pt-4 text-xs leading-relaxed text-neutral-500">
-                  Uploaded files are stored privately. Processing and document search are not active yet; files remain queued until the ingestion worker is implemented.
+                  Your files stay private. Documents become searchable only after successful extraction and indexing.
                 </p>
               </div>
             ) : (
@@ -606,27 +782,122 @@ export default function ChatPage() {
                     View documents
                   </button>
                 </div>
-                <div className="flex flex-1 flex-col items-center justify-center px-6 py-16 text-center">
-                  <LensMark />
-                  <p className="mt-6 text-xs uppercase tracking-widest text-neutral-500">
-                    Evidence-first workspace
-                  </p>
-                  <h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
-                    Start with your documents.
-                  </h2>
-                  <p className="mt-4 max-w-lg text-sm leading-relaxed text-neutral-400">
-                    Upload PDFs to build your private library. Once document processing is available, you will be able to ask questions and inspect the evidence behind answers.
-                  </p>
-                  <button
-                    onClick={() => {
-                      setView("documents");
-                      fileInput.current?.click();
-                    }}
-                    className="mt-8 flex items-center gap-3 rounded-full border border-white/30 bg-white/[0.06] px-5 py-3 text-sm text-neutral-200 transition hover:bg-white/10"
-                  >
-                    <Upload size={16} />
-                    Upload your first PDF
-                  </button>
+                <div className="flex min-h-0 flex-1 flex-col">
+                  <div className="flex-1 space-y-6 overflow-y-auto px-5 py-8 sm:px-8">
+                    {messages.length === 0 && (
+                      <div className="flex min-h-full flex-col items-center justify-center text-center">
+                        <LensMark />
+                        <p className="mt-6 text-xs uppercase tracking-widest text-neutral-500">
+                          Evidence-first workspace
+                        </p>
+                        <h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
+                          Ask your documents.
+                        </h2>
+                        <p className="mt-4 max-w-lg text-sm leading-relaxed text-neutral-400">
+                          Ask a question about your uploaded PDFs. Answers use your documents
+                          as evidence and show the source pages. If the evidence is insufficient,
+                          DocLens will say so.
+                        </p>
+                        {documents.length === 0 && (
+                          <button
+                            onClick={() => {
+                              setView("documents");
+                              fileInput.current?.click();
+                            }}
+                            className="mt-8 flex items-center gap-3 rounded-full border border-white/30 bg-white/[0.06] px-5 py-3 text-sm text-neutral-200 transition hover:bg-white/10"
+                          >
+                            <Upload size={16} />
+                            Upload your first PDF
+                          </button>
+                        )}
+                      </div>
+                    )}
+
+                    {messages.map((message) => (
+                      <div
+                        key={message.id}
+                        className={`flex ${message.role === "user" ? "justify-end" : "justify-start"}`}
+                      >
+                        <div
+                          className={`max-w-3xl rounded-2xl px-5 py-4 ${
+                            message.role === "user"
+                              ? "bg-white text-neutral-900"
+                              : "border border-white/10 bg-white/[0.04] text-neutral-200"
+                          }`}
+                        >
+                          <p className="whitespace-pre-wrap text-sm leading-7">{message.content}</p>
+                          {message.status === "abstained" && (
+                            <p className="mt-3 text-xs text-neutral-400">
+                              Unable to verify this answer from the available evidence.
+                            </p>
+                          )}
+                          {message.role === "assistant" && message.citations && message.citations.length > 0 && (
+                            <div className="mt-4 border-t border-white/10 pt-3">
+                              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-500">
+                                Sources
+                              </p>
+                              <div className="space-y-3">
+                                {message.citations.map((citation, index) => (
+                                  <div key={`${message.id}-${index}`} className="rounded-lg bg-black/20 p-3">
+                                    <p className="text-xs font-medium text-neutral-200">
+                                      {citation.filename} · {citation.pageStart === citation.pageEnd
+                                        ? `Page ${citation.pageStart}`
+                                        : `Pages ${citation.pageStart}–${citation.pageEnd}`}
+                                    </p>
+                                    <p className="mt-2 text-xs leading-5 text-neutral-400">
+                                      “{citation.quote}”
+                                    </p>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+
+                    {chatLoading && (
+                      <p className="text-sm text-neutral-500">Loading conversation…</p>
+                    )}
+                    {sending && (
+                      <div className="text-sm text-neutral-500">Searching your documents…</div>
+                    )}
+                    {chatError && (
+                      <p className="rounded-lg border border-white/15 bg-white/[0.04] px-4 py-3 text-sm text-neutral-300">
+                        {chatError}
+                      </p>
+                    )}
+                  </div>
+
+                  <form onSubmit={handleSendQuestion} className="border-t border-white/10 px-5 py-4 sm:px-8">
+                    <div className="mx-auto flex max-w-4xl items-end gap-3 rounded-2xl border border-white/15 bg-white/[0.04] p-3">
+                      <textarea
+                        value={question}
+                        onChange={(event) => setQuestion(event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter" && !event.shiftKey) {
+                            event.preventDefault();
+                            void handleSendQuestion();
+                          }
+                        }}
+                        rows={2}
+                        maxLength={4000}
+                        placeholder="Ask a question about your documents…"
+                        disabled={sending}
+                        className="max-h-40 min-h-12 flex-1 resize-y bg-transparent px-2 py-2 text-sm text-white outline-none placeholder:text-neutral-500 disabled:opacity-50"
+                      />
+                      <button
+                        type="submit"
+                        disabled={sending || question.trim().length < 3}
+                        className="rounded-xl bg-white px-4 py-3 text-sm font-medium text-neutral-900 transition hover:bg-neutral-200 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        {sending ? "Sending…" : "Ask"}
+                      </button>
+                    </div>
+                    <p className="mx-auto mt-2 max-w-4xl text-xs text-neutral-600">
+                      Answers are grounded in retrieved passages. Always verify important decisions against the cited source.
+                    </p>
+                  </form>
                   <input
                     ref={fileInput}
                     type="file"
@@ -634,39 +905,59 @@ export default function ChatPage() {
                     className="hidden"
                     onChange={handleUpload}
                   />
-                  {uploadError && (
-                    <p className="mt-4 text-sm text-neutral-300">{uploadError}</p>
-                  )}
-                  {uploadMessage && (
-                    <p className="mt-4 max-w-md text-sm text-neutral-300">{uploadMessage}</p>
-                  )}
+                  {uploadError && <p className="px-8 pb-3 text-sm text-neutral-300">{uploadError}</p>}
+                  {uploadMessage && <p className="px-8 pb-3 text-sm text-neutral-300">{uploadMessage}</p>}
                 </div>
               </>
             )}
           </section>
 
           <aside className="hidden border-l border-white/10 bg-white/[0.025] p-6 lg:block">
-            <div className="flex items-center justify-between">
-              <h2 className="text-xs font-semibold uppercase tracking-wider">Sources</h2>
-              <span className="text-xs text-neutral-500">No sources yet</span>
-            </div>
-            <p className="mt-3 text-xs leading-relaxed text-neutral-500">
-              Source passages and page references will appear here when document processing and retrieval are available.
-            </p>
-            <div className="mt-6 rounded-xl border border-white/15 bg-white/[0.04] p-4">
-              <p className="text-sm font-medium">Evidence first</p>
-              <p className="mt-2 text-xs leading-relaxed text-neutral-400">
-                Answers should be checked against their original passages, especially when making important decisions.
-              </p>
-            </div>
-            <div className="mt-4 rounded-xl border border-white/15 bg-white/[0.04] p-4">
-              <div className="flex items-center gap-2 text-xs text-neutral-300">
-                <Sparkles size={14} />
-                Current library
-              </div>
-              <p className="mt-3 text-2xl font-semibold tabular-nums">{documents.length}</p>
-              <p className="mt-1 text-xs text-neutral-500">Private PDF documents</p>
-            </div>
+            {(() => {
+              const latestAnswer = [...messages].reverse().find((message) => message.role === "assistant");
+              const sources = latestAnswer?.citations ?? [];
+              return (
+                <>
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-xs font-semibold uppercase tracking-wider">Sources</h2>
+                    <span className="text-xs text-neutral-500">{sources.length} cited</span>
+                  </div>
+                  {sources.length === 0 ? (
+                    <p className="mt-3 text-xs leading-relaxed text-neutral-500">
+                      Citations from your latest answer will appear here.
+                    </p>
+                  ) : (
+                    <div className="mt-5 space-y-3">
+                      {sources.map((source, index) => (
+                        <div key={`${source.filename}-${index}`} className="rounded-xl border border-white/10 bg-white/[0.04] p-4">
+                          <p className="break-words text-xs font-medium text-neutral-200">{source.filename}</p>
+                          <p className="mt-1 text-xs text-neutral-500">
+                            {source.pageStart === source.pageEnd
+                              ? `Page ${source.pageStart}`
+                              : `Pages ${source.pageStart}–${source.pageEnd}`}
+                          </p>
+                          <p className="mt-3 text-xs leading-5 text-neutral-400">“{source.quote}”</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <div className="mt-6 rounded-xl border border-white/15 bg-white/[0.04] p-4">
+                    <p className="text-sm font-medium">Evidence first</p>
+                    <p className="mt-2 text-xs leading-relaxed text-neutral-400">
+                      Verify important decisions against the original document and cited page.
+                    </p>
+                  </div>
+                  <div className="mt-4 rounded-xl border border-white/15 bg-white/[0.04] p-4">
+                    <div className="flex items-center gap-2 text-xs text-neutral-300">
+                      <Sparkles size={14} />
+                      Current library
+                    </div>
+                    <p className="mt-3 text-2xl font-semibold tabular-nums">{documents.length}</p>
+                    <p className="mt-1 text-xs text-neutral-500">Private PDF documents</p>
+                  </div>
+                </>
+              );
+            })()}
           </aside>
         </div>
       </section>

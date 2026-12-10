@@ -3,7 +3,10 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { pool } from "../config/db.js";
 import { embedQuery } from "../services/query-embeddings.js";
-import { generateGroundedAnswer } from "../services/gemini-chat.js";
+import {
+  generateGroundedAnswer,
+  type ConversationTurn,
+} from "../services/gemini-chat.js";
 
 const bodySchema = z.object({
   question: z.string().trim().min(3).max(4000),
@@ -41,10 +44,13 @@ export async function askQuestion(request: Request, response: Response) {
   const { question } = parsed.data;
   const conversationId = parsed.data.conversationId ?? randomUUID();
   const client = await pool.connect();
+  let userMessageId: string | null = null;
 
   try {
     // Create or validate the conversation and persist the user message.
     await client.query("BEGIN");
+
+    let conversationHistory: ConversationTurn[] = [];
 
     if (parsed.data.conversationId) {
       const existing = await client.query(
@@ -61,6 +67,24 @@ export async function askQuestion(request: Request, response: Response) {
           error: "Conversation not found.",
         });
       }
+
+      const historyResult = await client.query<ConversationTurn>(
+        `SELECT role, content
+         FROM messages
+         WHERE conversation_id = $1
+           AND user_id = $2
+           AND status IN ('complete', 'abstained')
+         ORDER BY created_at DESC
+         LIMIT 6`,
+        [conversationId, userId],
+      );
+
+      conversationHistory = historyResult.rows
+        .reverse()
+        .map((turn) => ({
+          role: turn.role,
+          content: turn.content.slice(0, 1800),
+        }));
     } else {
       await client.query(
         `INSERT INTO conversations (id, user_id, title)
@@ -70,23 +94,34 @@ export async function askQuestion(request: Request, response: Response) {
     }
 
     const userMessage = await client.query<{ id: string }>(
-      `INSERT INTO messages (conversation_id, user_id, role, content)
-       VALUES ($1, $2, 'user', $3)
+      `INSERT INTO messages (conversation_id, user_id, role, content, status)
+       VALUES ($1, $2, 'user', $3, 'pending')
        RETURNING id`,
       [conversationId, userId, question],
     );
 
-    await client.query("COMMIT");
-
     if (!userMessage.rows[0]) {
       throw new Error("USER_MESSAGE_PERSISTENCE_FAILED");
     }
+    userMessageId = userMessage.rows[0].id;
+
+    await client.query("COMMIT");
+
+    // History helps resolve references such as "that clause".
+    // It is a retrieval hint only; it is never used as answer evidence.
+    const retrievalQuery = [
+      ...conversationHistory.map(
+        (turn) => `${turn.role}: ${turn.content}`,
+      ),
+      `user: ${question}`,
+    ].join("\n").slice(-8000);
 
     // Generate the query vector and retrieve only the user's active versions.
-    const queryVector = await embedQuery(question);
+    const queryVector = await embedQuery(retrievalQuery);
 
     const retrieved = await client.query<{
       id: string;
+      document_id: string;
       filename: string;
       page_start: number;
       page_end: number;
@@ -95,6 +130,7 @@ export async function askQuestion(request: Request, response: Response) {
     }>(
       `SELECT
          chunk.id,
+         document.id AS document_id,
          document.filename,
          chunk.page_start,
          chunk.page_end,
@@ -133,7 +169,11 @@ export async function askQuestion(request: Request, response: Response) {
     }));
 
     const grounded = evidence.length
-      ? await generateGroundedAnswer(question, evidence)
+      ? await generateGroundedAnswer(
+          question,
+          evidence,
+          conversationHistory,
+        )
       : {
           answer:
             "I couldn't find sufficiently relevant indexed document passages to answer this question. Try rephrasing it or uploading a relevant document.",
@@ -153,6 +193,23 @@ export async function askQuestion(request: Request, response: Response) {
 
     // Persist the answer and its citations atomically.
     await client.query("BEGIN");
+
+    // Hold shared locks on source documents until citations are committed.
+    // Concurrent version swaps and deletions must wait for this transaction.
+    if (selectedSources.length > 0) {
+      const documentIds = [
+        ...new Set(selectedSources.map((source) => source.document_id)),
+      ].sort();
+
+      await client.query(
+        `SELECT id
+         FROM documents
+         WHERE id = ANY($1::uuid[]) AND user_id = $2
+         ORDER BY id
+         FOR SHARE`,
+        [documentIds, userId],
+      );
+    }
 
     const assistant = await client.query<{ id: string }>(
       `INSERT INTO messages
@@ -278,6 +335,13 @@ export async function askQuestion(request: Request, response: Response) {
     }
 
     await client.query(
+      `UPDATE messages
+       SET status = 'complete'
+       WHERE id = $1 AND user_id = $2 AND role = 'user'`,
+      [userMessageId, userId],
+    );
+
+    await client.query(
       `UPDATE conversations
        SET updated_at = NOW()
        WHERE id = $1 AND user_id = $2`,
@@ -288,7 +352,7 @@ export async function askQuestion(request: Request, response: Response) {
 
     return response.status(200).json({
       conversationId,
-      userMessageId: userMessage.rows[0].id,
+      userMessageId,
       message: {
         id: assistant.rows[0].id,
         role: "assistant",
@@ -299,6 +363,20 @@ export async function askQuestion(request: Request, response: Response) {
     });
   } catch (error) {
     await client.query("ROLLBACK").catch(() => undefined);
+
+    if (userMessageId) {
+      await pool.query(
+        `UPDATE messages
+         SET status = 'failed'
+         WHERE id = $1
+           AND user_id = $2
+           AND role = 'user'
+           AND status = 'pending'`,
+        [userMessageId, userId],
+      ).catch((statusError) => {
+        console.error("Could not mark failed chat message:", statusError);
+      });
+    }
 
     console.error("Chat request failed:", error);
 

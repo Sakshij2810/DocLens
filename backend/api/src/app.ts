@@ -7,6 +7,8 @@ import helmet from "helmet";
 import { pool } from "./config/db.js";
 import authRouter from "./routes/auth.routes.js";
 import documentsRouter from "./routes/documents.routes.js";
+import chatRouter from "./routes/chat.routes.js";
+import conversationsRouter from "./routes/conversations.routes.js";
 import { z } from "zod";
 
 const config = z
@@ -35,6 +37,8 @@ export function createApp() {
 
   app.use("/api/auth", authRouter);
   app.use("/api/documents", documentsRouter);
+  app.use("/api/chat", chatRouter);
+  app.use("/api/conversations", conversationsRouter);
 
   app.get("/health", async (_request, response) => {
     try {
@@ -55,9 +59,9 @@ export function createApp() {
 
   app.get("/api/status", (_request, response) =>
     response.json({
-      status: "foundation",
+      status: "operational",
       message:
-        "Document upload and library endpoints are available; ingestion is not yet active.",
+        "Authenticated document, ingestion, conversation, and chat services are available.",
     }),
   );
 
