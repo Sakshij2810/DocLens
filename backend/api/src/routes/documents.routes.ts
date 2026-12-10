@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
   downloadDocument,
+  deleteDocument,
   getDocument,
   listDocuments,
   uploadDocument,
@@ -15,6 +16,7 @@ router.use(requireAuth);
 router.post("/", receivePdf, uploadDocument);
 router.get("/", listDocuments);
 router.get("/:id/file", downloadDocument);
+router.delete("/:id", deleteDocument);
 router.get("/:id", getDocument);
 
 export default router;

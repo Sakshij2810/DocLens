@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { rm } from "node:fs/promises";
+import { access, rm } from "node:fs/promises";
 import path from "node:path";
 import request from "supertest";
 import { createApp } from "../src/app.js";
@@ -158,4 +158,51 @@ test("PDF upload is private to its owner and validates uploaded files", async ()
       contentType: "application/pdf",
     })
     .expect(413);
+
+  // A different user cannot delete this document.
+  await request(app)
+    .delete(`/api/documents/${documentId}`)
+    .set("Cookie", userBCookie)
+    .expect(404);
+
+  // The owner can permanently delete it.
+  const versionId = upload.body.document.latestVersion.id as string;
+  const storedPdf = path.join(storageRoot, `${versionId}.pdf`);
+
+  await access(storedPdf);
+
+  await request(app)
+    .delete(`/api/documents/${documentId}`)
+    .set("Cookie", userACookie)
+    .expect(204);
+
+  // The original PDF and database records are gone.
+  await assert.rejects(access(storedPdf));
+
+  const remaining = await pool.query(
+    "SELECT id FROM documents WHERE id = $1",
+    [documentId],
+  );
+  assert.equal(remaining.rows.length, 0);
+
+  const remainingVersions = await pool.query(
+    "SELECT id FROM document_versions WHERE document_id = $1",
+    [documentId],
+  );
+  assert.equal(remainingVersions.rows.length, 0);
+
+  await request(app)
+    .get(`/api/documents/${documentId}`)
+    .set("Cookie", userACookie)
+    .expect(404);
+
+  await request(app)
+    .get(`/api/documents/${documentId}/file`)
+    .set("Cookie", userACookie)
+    .expect(404);
+
+  await request(app)
+    .delete(`/api/documents/${documentId}`)
+    .set("Cookie", userACookie)
+    .expect(404);
 });

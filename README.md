@@ -21,7 +21,7 @@ Prerequisites: Node.js 20.9+, npm, and Docker with Docker Compose.
    `cd ../backend && npm install`
 3. Configure private environment files using the relevant `.env.example` files. Do not commit `.env` files or secrets.
 4. From the repository root, start PostgreSQL and Redis:
-   `docker compose up -d`
+   `npm run db:up`
 5. From `backend/`, apply database migrations:
    `npm run db:migrate`
 6. Start the frontend from `frontend/`:
@@ -71,7 +71,7 @@ Uploaded document text is untrusted input and must never override application in
 
 Implemented foundations include authentication, private PDF upload/list/detail/download endpoints, PostgreSQL ownership constraints, PDF extraction and chunking, embedding services, BullMQ/outbox infrastructure, and the chat/conversation UI and API.
 
-The complete ingestion lifecycle and regression suite still require final verification. Document replacement and deletion guarantees also remain to be completed before the product can be considered submission-ready.
+The ingestion lifecycle, version activation, grounded chat, and document deletion flows are implemented. Automated backend tests, TypeScript checks, and production builds have passed. A live Gemini end-to-end smoke test remains to be performed.
 
 See `research/Project Phases & Delivery Checklist.md` for the detailed phase status.
 
