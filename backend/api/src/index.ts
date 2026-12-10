@@ -6,7 +6,7 @@ import helmet from "helmet";
 import { z } from "zod";
 
 const config = z.object({
-  API_PORT: z.coerce.number().default(4000),
+  API_PORT: z.coerce.number().default(process.env.PORT ? Number(process.env.PORT) : 4000),
   WEB_ORIGIN: z.string().url().default("http://localhost:3000"),
 }).parse(process.env);
 

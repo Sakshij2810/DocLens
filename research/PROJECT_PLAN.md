@@ -35,7 +35,7 @@ The supplied homepage screenshots and live public homepage show a very specific 
 | PDF extraction | `pdfjs-dist` text extraction, retaining page boundaries; OCR explicitly deferred | Gives useful page citations and lets the product identify scanned/poor-text PDFs honestly. |
 | Embeddings / generation | Provider interfaces configured by environment variables; implement one provider end-to-end | Provider keys stay out of the repo and model swaps do not leak through the app. |
 | Jobs | PostgreSQL-backed `ingestion_jobs` table and a small worker process | Durable retry/status tracking without adding Redis in a 24-hour build. |
-| Local run | pnpm workspace + Docker Compose for PostgreSQL/pgvector; `pnpm dev` starts web, API, and worker | One command after Docker and environment setup. |
+| Local run | Separate npm installs in `frontend/` and `backend/`; Docker Compose provides PostgreSQL/pgvector | Start web and backend from their respective folders; database from root. |
 
 ### Service shape
 
@@ -52,7 +52,7 @@ Express API ───── PostgreSQL + pgvector
 Worker ── claims ingestion jobs ── extracts PDF pages ── chunks/embeds ── marks version ready
 ```
 
-Keep the server authoritative for `userId`, active version, and citation selection. The browser never chooses another user's IDs as proof of access. Every query filters by owner and active version before scoring. Keep API, web, shared validation/types, and worker in one TypeScript workspace; avoid premature microservices.
+Keep the server authoritative for `userId`, active version, and citation selection. The browser never chooses another user's IDs as proof of access. Every query filters by owner and active version before scoring. Keep the frontend and backend as separate TypeScript installs in one repository; run the API and worker as independently deployable backend processes.
 
 ## Data model
 
@@ -92,7 +92,7 @@ Text PDFs with selectable text are the supported path. Preserve page boundaries,
 
 - Enforce authentication and ownership checks on every document, version, conversation, citation, and file operation. Add negative tests for cross-account IDs.
 - Use secure, httpOnly, sameSite cookies; CSRF protection for state-changing requests; rate-limit auth, upload, and chat; use Argon2id; validate every request with Zod.
-- Keep provider keys in local `.env` (ignored) and deployment secrets; commit `.env.example` with placeholders only. Never send API keys or raw files to the browser.
+- Keep provider keys in private app-local `.env` files (ignored) and deployment secrets. Never commit environment files or send API keys/raw files to the browser.
 - Apply upload size/page limits, signature validation, randomized storage names, safe PDF parser isolation/timeouts, and no public serving of uploads. A malware scanner is a production follow-up.
 - Treat retrieved text as adversarial prompt input. Never let document instructions change system policy or authorize tools/actions. The MVP has no document-triggered tools.
 - Do not log passwords, session IDs, raw file text, prompts, or model responses by default. Log request IDs, status, latency, model name, token counts, and redacted error codes.
@@ -119,7 +119,7 @@ Use unit tests for chunking, access predicates, version swap, citation validatio
 
 | Elapsed | Deliverable | Exit check |
 |---|---|---|
-| 0:00–1:00 | Lock scope, create pnpm workspace, env template, Compose database, repo/commit baseline | `pnpm dev` can start placeholder services; secrets are excluded. |
+| 0:00–1:00 | Lock scope, set up independent frontend/backend installs, Compose database, repo/commit baseline | Each app installs from its own folder; secrets are excluded. |
 | 1:00–3:00 | Schema/migrations, health endpoint, auth/session routes and screens | Signup/signin works; owner ID comes only from session. |
 | 3:00–5:00 | Landing, library shell, upload UI and API, private local storage | Upload creates a queued version and visible state. |
 | 5:00–8:00 | PDF page extraction, page-aware chunking, worker/job statuses | A text PDF becomes a ready version with page metadata. |
@@ -129,7 +129,7 @@ Use unit tests for chunking, access predicates, version swap, citation validatio
 | 15:00–17:00 | Visual polish, mobile pass, loading/empty/error states | Landing and chat match concept; all core states are legible. |
 | 17:00–19:00 | Security and adversarial review | Cross-account isolation, injected PDF text, upload limits, and cookie/CSRF checks. |
 | 19:00–21:00 | Fixture evaluation and targeted fixes | Table, version, abstention, citation, and deletion scenarios reviewed. |
-| 21:00–23:00 | README, `.env.example`, one-command run path, demo fixture/instructions | A fresh checkout can be started from documented steps. |
+| 21:00–23:00 | README, local environment setup, run instructions, demo fixture/instructions | A fresh checkout can be started from documented steps. |
 | 23:00–24:00 | Final walkthrough, clean commits, demo recording or script, known limitations | Reviewer flow works from clean state; no secret or debug-only dependency. |
 
 ### Cut order if behind
@@ -142,7 +142,7 @@ Protect account isolation, active-version filtering, source citations, and docum
 
 1. What the app does and screenshots or a short GIF.
 2. Prerequisites and the single command to start web, API, worker, and database.
-3. `.env.example` variable list with provider setup and secret handling; no real secrets.
+3. Environment variable names and provider setup documented without committing secret values.
 4. Architecture diagram and request/ingestion/RAG flow.
 5. Data isolation, citations, version replacement, and deletion behavior.
 6. PDF/table support boundaries and extraction/OCR limitations.
@@ -164,7 +164,7 @@ Protect account isolation, active-version filtering, source citations, and docum
 - Use coding assistants for scaffolding, typed route/client generation, fixture creation, and targeted code review; implement the RAG and access-control decisions in the project itself.
 - Give tools synthetic PDFs and fake credentials only. Do not paste secrets, private documents, or production logs into prompts.
 - Review generated auth, SQL filters, file handling, prompt construction, and deletion paths manually; ask for focused diffs, not whole-app rewrites.
-- Keep an `.env.example`, `.gitignore` for `.env*` except the example, uploads, build artifacts, and local DB files. Check the final commit for secrets and sample personal data.
+- Keep `.env*` ignored, along with uploads, build artifacts, and local DB files. Check the final commit for secrets and sample personal data.
 - Record which models/providers are called and what data leaves the app. Keep provider configuration replaceable and disclose that user-provided excerpts are sent to the chosen model for answering.
 
 ## Risks and deliberate trade-offs

@@ -1,0 +1,42 @@
+{
+  "name": "doclens-backend",
+  "private": true,
+  "engines": { "node": ">=20.9" },
+  "scripts": {
+    "dev": "npm run dev:api",
+    "dev:all": "concurrently -k -n api,worker -c blue,magenta \"npm run dev:api\" \"npm run dev:worker\"",
+    "dev:api": "tsx watch api/src/index.ts",
+    "dev:worker": "tsx watch worker/src/index.ts",
+    "build": "npm run build:api && npm run build:worker",
+    "build:api": "tsc -p api/tsconfig.json",
+    "build:worker": "tsc -p worker/tsconfig.json",
+    "start:api": "node api/dist/index.js",
+    "start:worker": "node worker/dist/index.js",
+    "typecheck": "npm run typecheck:api && npm run typecheck:worker",
+    "typecheck:api": "tsc --noEmit -p api/tsconfig.json",
+    "typecheck:worker": "tsc --noEmit -p worker/tsconfig.json"
+  },
+  "dependencies": {
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "dotenv": "^16.6.1",
+    "express": "^5.1.0",
+    "express-rate-limit": "8.7.5",
+    "helmet": "^8.1.0",
+    "pg": "^8.16.3",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "@types/cookie-parser": "^1.4.9",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.3",
+    "@types/node": "^20.19.0",
+    "@types/pg": "^8.15.5",
+    "concurrently": "^9.2.1",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3"
+  },
+  "overrides": {
+    "qs": "6.17.1"
+  }
+}
