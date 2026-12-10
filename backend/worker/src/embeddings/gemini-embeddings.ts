@@ -6,7 +6,9 @@ const MAX_BATCH_SIZE = 32;
 export interface EmbeddingClient {
   embedContent(params: {
     model: string;
-    contents: string[];
+    contents:
+      | string
+      | Array<{ parts: Array<{ text: string }> }>;
     config: { outputDimensionality: number; taskType: string };
   }): Promise<{ embeddings?: Array<{ values?: number[] }> }>;
 }
@@ -59,7 +61,7 @@ export class GeminiEmbeddings {
     if (!text.trim()) throw new Error("EMBEDDING_INPUT_EMPTY");
     const response = await this.client.embedContent({
       model: this.model,
-      contents: [text],
+      contents: text,
       config: {
         outputDimensionality: this.dimensions,
         taskType: "RETRIEVAL_QUERY",
@@ -82,7 +84,12 @@ export class GeminiEmbeddings {
 
       const response = await this.client.embedContent({
         model: this.model,
-        contents: batch,
+        // Gemini Embedding 2 treats multiple text parts in one Content
+        // as a single document. Use one Content object per chunk so each
+        // chunk receives its own embedding.
+        contents: batch.map((text) => ({
+          parts: [{ text }],
+        })),
         config: {
           outputDimensionality: this.dimensions,
           taskType: "RETRIEVAL_DOCUMENT",
