@@ -8,6 +8,7 @@ import { extractPdf } from "./pdf-extractor.js";
 import { chunkPdf } from "./chunker.js";
 import type { IngestionJobData } from "../queue/document-ingestion.queue.js";
 import type { GeminiEmbeddings } from "../embeddings/gemini-embeddings.js";
+import { failIngestionJob } from "../queue/retry-job.js";
 
 const config = z.object({
   DOCUMENT_STORAGE_PATH: z.string().default("data/uploads"),
@@ -48,14 +49,10 @@ async function markProcessing(
      WHERE job.id = $1
        AND job.document_version_id = version.id
        AND job.user_id = version.user_id
-       AND (
-         job.status = 'queued'
-         OR (
-           job.status = 'processing'
-           AND job.locked_at < NOW() - INTERVAL '2 minutes'
-         )
-       )
+       AND job.status = 'queued'
+       AND job.attempts < job.max_attempts
        AND document.deleted_at IS NULL
+       AND document.status <> 'deleting'
      RETURNING job.id AS job_id,
        job.user_id,
        document.id AS document_id,
@@ -269,70 +266,6 @@ async function activateVersion(
   }
 }
 
-async function markFailure(
-  pool: Pool,
-  ingestionJobId: string,
-  workerToken: string,
-  errorCode: string,
-): Promise<void> {
-  const client = await pool.connect();
-
-  try {
-    await client.query("BEGIN");
-
-    const result = await client.query<{
-      document_version_id: string;
-      user_id: string;
-      document_id: string;
-    }>(
-      `UPDATE ingestion_jobs AS job
-       SET status = 'failed',
-           locked_at = NULL,
-           locked_by = NULL,
-           last_error_code = $2,
-           updated_at = NOW()
-       FROM document_versions AS version
-       WHERE job.id = $1
-         AND job.document_version_id = version.id
-         AND job.user_id = version.user_id
-         AND job.status = 'processing'
-         AND job.locked_by = $3
-       RETURNING version.id AS document_version_id,
-         version.user_id, version.document_id`,
-      [ingestionJobId, errorCode, workerToken],
-    );
-
-    const record = result.rows[0];
-
-    if (record) {
-      await client.query(
-        `UPDATE document_versions
-         SET status = 'failed', error_code = $1, updated_at = NOW()
-         WHERE id = $2 AND user_id = $3 AND status <> 'superseded'`,
-        [errorCode, record.document_version_id, record.user_id],
-      );
-
-      await client.query(
-        `UPDATE documents
-         SET status = CASE
-           WHEN active_version_id IS NULL THEN 'failed'
-           ELSE 'ready'
-         END,
-         updated_at = NOW()
-         WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL`,
-        [record.document_id, record.user_id],
-      );
-    }
-
-    await client.query("COMMIT");
-  } catch (error) {
-    await client.query("ROLLBACK").catch(() => undefined);
-    throw error;
-  } finally {
-    client.release();
-  }
-}
-
 export async function processIngestionJob(
   job: Job<IngestionJobData>,
   dependencies: ProcessingDependencies,
@@ -354,20 +287,18 @@ export async function processIngestionJob(
     );
 
     const state = existing.rows[0];
-    if (
-      !state ||
-      state.status === "completed" ||
-      state.status === "failed" ||
-      (
-        state.status === "processing" &&
-        state.locked_at !== null &&
-        Date.now() - new Date(state.locked_at).getTime() < 2 * 60_000
-      )
-    ) {
+    if (!state || state.status === "completed" || state.status === "failed") {
       return;
     }
 
-    throw new Error("INGESTION_JOB_NOT_AVAILABLE");
+    // Never acknowledge a delivery while PostgreSQL still owns an active lease.
+    // The BullMQ delivery may retry; the PostgreSQL recovery loop will create a
+    // fresh delivery generation if the lease eventually expires.
+    throw new Error(
+      state.status === "processing"
+        ? "INGESTION_LEASE_ACTIVE"
+        : "INGESTION_JOB_NOT_AVAILABLE",
+    );
   }
 
   let leaseLost = false;
@@ -428,70 +359,52 @@ export async function processIngestionJob(
 
     if (leaseLost) throw new Error("INGESTION_LEASE_LOST");
 
-    const client = await dependencies.pool.connect();
+      const client = await dependencies.pool.connect();
 
-    try {
-      await client.query("BEGIN");
-      await persistExtraction(client, record, extraction, chunks, vectors);
-      await activateVersion(client, record);
-      await client.query("COMMIT");
+      try {
+        await client.query("BEGIN");
+        await persistExtraction(client, record, extraction, chunks, vectors);
+        await activateVersion(client, record);
+        await client.query("COMMIT");
+      } catch (error) {
+        await client.query("ROLLBACK").catch(() => undefined);
+        throw error;
+      } finally {
+        client.release();
+      }
     } catch (error) {
-      await client.query("ROLLBACK").catch(() => undefined);
-      throw error;
-    } finally {
-      client.release();
-    }
+      const errorCode =
+        error instanceof Error
+          ? error.message.slice(0, 120)
+          : "INGESTION_FAILED";
 
-    console.log(
-      `Ingested document version ${record.document_version_id}: ${extraction.pageCount} pages, ${chunks.length} chunks.`,
-    );
-  } catch (error) {
-    const errorCode =
-      error instanceof Error
-        ? error.message.slice(0, 120)
-        : "INGESTION_FAILED";
+      if (leaseLost || errorCode === "INGESTION_LEASE_LOST") {
+        throw error;
+      }
 
-    const attempts = Number(job.opts.attempts ?? 1);
-    const finalAttempt = job.attemptsMade + 1 >= attempts;
+      const permanentErrors = new Set([
+        "DOCUMENT_STORAGE_KEY_INVALID",
+        "PDF_SCANNED_NOT_SUPPORTED",
+        "PDF_NO_EXTRACTABLE_TEXT",
+        "PDF_NO_SEARCHABLE_CONTENT",
+        "CHUNK_EMBEDDING_MISMATCH",
+      ]);
 
-    if (leaseLost || errorCode === "INGESTION_LEASE_LOST") {
-      throw error;
-    }
-
-    if (finalAttempt) {
-      await markFailure(
+      await failIngestionJob(
         dependencies.pool,
-        job.data.ingestionJobId,
+        {
+          id: record.job_id,
+          document_version_id: record.document_version_id,
+          user_id: record.user_id,
+          document_id: record.document_id,
+        },
         record.worker_token,
         errorCode,
-      );
-    } else {
-      const retry = await dependencies.pool.query(
-        `UPDATE ingestion_jobs
-         SET status = 'queued', locked_at = NULL, locked_by = NULL,
-             last_error_code = $2, updated_at = NOW()
-         WHERE id = $1 AND user_id = $3
-           AND status = 'processing' AND locked_by = $4`,
-        [
-          job.data.ingestionJobId,
-          errorCode,
-          record.user_id,
-          record.worker_token,
-        ],
+        !permanentErrors.has(errorCode),
       );
 
-      if (retry.rowCount) {
-        await dependencies.pool.query(
-          `UPDATE document_versions
-           SET status = 'queued', error_code = $2, updated_at = NOW()
-           WHERE id = $1 AND user_id = $3 AND status = 'processing'`,
-          [record.document_version_id, errorCode, record.user_id],
-        );
-      }
+      throw error;
+    } finally {
+      clearInterval(heartbeat);
     }
-
-    throw error;
-  } finally {
-    clearInterval(heartbeat);
   }
-}

@@ -10,7 +10,9 @@ export interface ExtractedLine {
 
 export interface ExtractedTableRow {
   pageNumber: number;
+  tableGroupIndex: number;
   cells: string[];
+  sourceLineIndexes: number[];
 }
 
 export interface ExtractedPage {
@@ -154,37 +156,130 @@ function joinLineItems(items: PositionedText[]): string {
   return result.replace(/[ \t]+/g, " ").trim();
 }
 
+
 function detectTableRows(
   lines: TextLine[],
   pageNumber: number,
 ): ExtractedTableRow[] {
   const rows: ExtractedTableRow[] = [];
 
-  for (const line of lines) {
-    const cells: string[] = [];
-    let currentCell = "";
+  let currentRow: ExtractedTableRow | null = null;
+  let columnAnchors: number[] = [];
+  let previousTableY: number | null = null;
+  let nextTableGroupIndex = 0;
+  let activeTableGroupIndex: number | null = null;
+
+  const parseCells = (line: TextLine) => {
+    const cells: Array<{ text: string; x: number }> = [];
+    let currentText = "";
+    let currentX = 0;
     let previousRight: number | null = null;
 
     for (const item of line.items) {
-      const gap =
-        previousRight === null ? 0 : item.x - previousRight;
+      const gap = previousRight === null ? 0 : item.x - previousRight;
       const columnGap = Math.max(24, item.height * 1.5);
 
-      if (currentCell && gap > columnGap) {
-        cells.push(currentCell.trim());
-        currentCell = "";
-      } else if (currentCell) {
-        currentCell += " ";
+      if (currentText && gap > columnGap) {
+        cells.push({ text: currentText.trim(), x: currentX });
+        currentText = "";
       }
 
-      currentCell += item.text.trim();
+      if (!currentText) currentX = item.x;
+      else currentText += " ";
+
+      currentText += item.text.trim();
       previousRight = item.x + item.width;
     }
 
-    if (currentCell.trim()) cells.push(currentCell.trim());
+    if (currentText.trim()) {
+      cells.push({ text: currentText.trim(), x: currentX });
+    }
+
+    return cells;
+  };
+
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index]!;
+    const cells = parseCells(line);
+
+    if (cells.length === 0) continue;
+
+    const isNearPreviousRow =
+      previousTableY !== null &&
+      Math.abs(previousTableY - line.y) <= 24;
+
+    let continuationColumn = -1;
+
+    if (currentRow && isNearPreviousRow && columnAnchors.length >= 2) {
+      const nearestColumn = cells[0]!.x;
+      const distances = columnAnchors.map(
+        (anchor) => Math.abs(anchor - nearestColumn),
+      );
+
+      const closestDistance = Math.min(...distances);
+      const closestColumn = distances.indexOf(closestDistance);
+
+      if (
+        closestColumn > 0 &&
+        closestDistance <= 18
+      ) {
+        continuationColumn = closestColumn;
+      }
+    }
+
+    if (currentRow && continuationColumn >= 0) {
+      for (const cell of cells) {
+        const nearestIndex = columnAnchors.reduce(
+          (best, anchor, anchorIndex) =>
+            Math.abs(anchor - cell.x) <
+            Math.abs(columnAnchors[best]! - cell.x)
+              ? anchorIndex
+              : best,
+          0,
+        );
+
+        const existing = currentRow.cells[nearestIndex];
+
+        if (existing !== undefined) {
+          currentRow.cells[nearestIndex] =
+            `${existing} ${cell.text}`.trim();
+        }
+      }
+
+      currentRow.sourceLineIndexes.push(index);
+      previousTableY = line.y;
+      continue;
+    }
 
     if (cells.length >= 2) {
-      rows.push({ pageNumber, cells });
+      const startsNewTable =
+        currentRow === null ||
+        previousTableY === null ||
+        Math.abs(previousTableY - line.y) > 36;
+
+      if (startsNewTable) {
+        activeTableGroupIndex = nextTableGroupIndex++;
+      }
+
+      if (activeTableGroupIndex === null) {
+        activeTableGroupIndex = nextTableGroupIndex++;
+      }
+
+      currentRow = {
+        pageNumber,
+        tableGroupIndex: activeTableGroupIndex,
+        cells: cells.map((cell) => cell.text),
+        sourceLineIndexes: [index],
+      };
+
+      columnAnchors = cells.map((cell) => cell.x);
+      rows.push(currentRow);
+      previousTableY = line.y;
+    } else {
+      currentRow = null;
+      columnAnchors = [];
+      previousTableY = null;
+      activeTableGroupIndex = null;
     }
   }
 

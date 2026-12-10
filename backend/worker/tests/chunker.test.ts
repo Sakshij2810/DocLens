@@ -6,10 +6,18 @@ import type {
   PdfExtractionResult,
 } from "../src/ingestion/pdf-extractor.js";
 
+function normalizeForTest(value: string): string {
+  return value
+    .toLocaleLowerCase()
+    .replace(/\s+/g, "")
+    .replace(/[^\p{L}\p{N}]/gu, "");
+}
+
 function createPage(
   pageNumber: number,
   lines: string[],
   tableRows: string[][] = [],
+  tableGroupIndexes: number[] = [],
 ): ExtractedPage {
   return {
     pageNumber,
@@ -21,10 +29,24 @@ function createPage(
       x: 50,
       y: 750 - index * 20,
     })),
-    tableRows: tableRows.map((cells) => ({
-      pageNumber,
-      cells,
-    })),
+    tableRows: tableRows.map((cells, rowIndex) => {
+      const sourceLineIndex = lines.findIndex(
+        (line) =>
+          normalizeForTest(line) ===
+          normalizeForTest(cells.join(" ")),
+      );
+
+      if (sourceLineIndex < 0) {
+        throw new Error("TEST_TABLE_SOURCE_LINE_NOT_FOUND");
+      }
+
+      return {
+        pageNumber,
+        tableGroupIndex: tableGroupIndexes[rowIndex] ?? 0,
+        cells,
+        sourceLineIndexes: [sourceLineIndex],
+      };
+    }),
     characterCount: lines.join("\n").length,
     quality: "good",
     containsImages: false,
@@ -204,4 +226,42 @@ test("splits oversized table rows without losing their header or cell content", 
   ));
   assert.ok(chunks.some((chunk) => chunk.content.includes("POL-004")));
   assert.ok(chunks.some((chunk) => chunk.content.includes("D".repeat(30))));
+});
+
+
+test("keeps separate adjacent tables with their own headers", () => {
+  const firstHeader = ["BENEFIT", "ANNUAL LIMIT"];
+  const firstRow = ["Annual leave", "30 days"];
+  const secondHeader = ["TRAVEL", "ANNUAL LIMIT"];
+  const secondRow = ["Travel allowance", "INR 40000"];
+
+  const rows = [
+    firstHeader,
+    firstRow,
+    secondHeader,
+    secondRow,
+  ];
+
+  const lines = rows.map((cells) => cells.join(" "));
+
+  const chunks = chunkPdf(
+    createExtraction([
+      createPage(
+        1,
+        lines,
+        rows,
+        [0, 0, 1, 1],
+      ),
+    ]),
+  );
+
+  assert.equal(chunks.length, 2);
+
+  assert.match(chunks[0]?.content ?? "", /BENEFIT \| ANNUAL LIMIT/);
+  assert.match(chunks[0]?.content ?? "", /Annual leave \| 30 days/);
+  assert.doesNotMatch(chunks[0]?.content ?? "", /TRAVEL/);
+
+  assert.match(chunks[1]?.content ?? "", /TRAVEL \| ANNUAL LIMIT/);
+  assert.match(chunks[1]?.content ?? "", /Travel allowance \| INR 40000/);
+  assert.doesNotMatch(chunks[1]?.content ?? "", /BENEFIT/);
 });

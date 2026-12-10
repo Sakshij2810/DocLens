@@ -1,12 +1,13 @@
 import type { Pool } from "pg";
 import type { IngestionJob } from "./ingestion-queue.js";
+type FailedJob = Pick<IngestionJob, "id" | "document_version_id" | "user_id" | "document_id">;
 
 const BASE_BACKOFF_SECONDS = 5;
 const MAX_BACKOFF_SECONDS = 300;
 
 export async function failIngestionJob(
   pool: Pool,
-  job: IngestionJob,
+  job: FailedJob,
   workerId: string,
   errorCode: string,
   retryable = true,
@@ -62,7 +63,9 @@ export async function failIngestionJob(
        SET status = $3,
            error_code = $4,
            updated_at = NOW()
-       WHERE id = $1 AND user_id = $2`,
+       WHERE id = $1
+         AND user_id = $2
+         AND status <> 'superseded'`,
       [
         job.document_version_id,
         job.user_id,
@@ -81,6 +84,20 @@ export async function failIngestionJob(
         `UPDATE ingestion_jobs
          SET available_at = NOW() + ($2 * INTERVAL '1 second')
          WHERE id = $1`,
+        [job.id, delaySeconds],
+      );
+
+      // PostgreSQL owns retries. Publish a fresh delivery generation.
+      await client.query(
+        `UPDATE ingestion_outbox
+         SET published_at = NULL,
+             delivery_generation = delivery_generation + 1,
+             available_at = NOW() + ($2 * INTERVAL '1 second'),
+             locked_at = NULL,
+             locked_by = NULL,
+             last_error = NULL,
+             updated_at = NOW()
+         WHERE ingestion_job_id = $1`,
         [job.id, delaySeconds],
       );
     }
