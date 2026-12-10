@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Menu, X } from "lucide-react";
 
@@ -63,11 +63,31 @@ const trustPoints = [
 
 export default function HomePage() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [authenticated, setAuthenticated] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+
+    fetch("/api/auth/me", {
+      credentials: "include",
+      cache: "no-store",
+    })
+      .then((response) => {
+        if (active) setAuthenticated(response.ok);
+      })
+      .catch(() => {
+        if (active) setAuthenticated(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <main className="min-h-screen w-full overflow-x-hidden bg-white text-[#17171c]">
       <div className="w-full overflow-hidden bg-white">
-        <header className="flex h-16 items-center justify-between bg-[#05040b] px-5 text-white sm:h-19 sm:px-[4.5%]">
+        <header className="sticky top-0 z-50 flex h-16 items-center justify-between bg-[#05040b] px-5 text-white sm:h-19 sm:px-[4.5%]">
           <Link
             href="/"
             className="text-2xl font-bold tracking-[-0.075em] sm:text-[29px]"
@@ -143,7 +163,7 @@ export default function HomePage() {
                 { label: "WORKSPACE", href: "/chat" },
                 { label: "HOW IT WORKS", href: "/#capabilities" },
                 { label: "PRIVACY & SECURITY", href: "/#trust" },
-                { label: "SIGN IN", href: "/login" },
+                { label: authenticated ? "OPEN WORKSPACE" : "SIGN IN", href: authenticated ? "/chat" : "/login" },
               ].map((item, index) => (
                 <Link
                   key={item.label}
@@ -162,12 +182,12 @@ export default function HomePage() {
 
             <div className="mt-auto border-t border-white/20 pt-7">
               <Link
-                href="/register"
+                href={authenticated ? "/chat" : "/register"}
                 tabIndex={menuOpen ? 0 : -1}
                 onClick={() => setMenuOpen(false)}
                 className="inline-flex items-center gap-3 rounded-full bg-white px-6 py-3 text-xs font-semibold uppercase tracking-[0.12em] text-black transition hover:bg-[#d9c8ff]"
               >
-                Create your workspace <ArrowRight size={15} />
+                {authenticated ? "Open your workspace" : "Create your workspace"} <ArrowRight size={15} />
               </Link>
               <p className="mt-5 font-[family-name:var(--font-dm-mono)] text-[9px] uppercase tracking-[0.15em] text-white/45">
                 DocLens · Answers from your documents
@@ -195,10 +215,10 @@ export default function HomePage() {
               </p>
               <div className="mt-6 flex flex-wrap gap-2 sm:mt-8 sm:gap-4">
                 <Link
-                  href="/register"
+                  href={authenticated ? "/chat" : "/register"}
                   className="inline-flex h-11 items-center justify-center gap-3 rounded-full bg-[#fff9ee] px-4 text-[9px] font-semibold uppercase tracking-[0.14em] text-[#18151a] transition hover:bg-[#d9c8ff] sm:h-12 sm:px-6 sm:text-[11px]"
                 >
-                  Create your workspace <ArrowRight size={15} />
+                  {authenticated ? "Open your workspace" : "Create your workspace"} <ArrowRight size={15} />
                 </Link>
                 <a
                   href="#capabilities"
@@ -253,10 +273,10 @@ export default function HomePage() {
           </div>
 
           <Link
-            href="/register"
+            href={authenticated ? "/chat" : "/register"}
             className="mt-8 block text-right text-[13px] font-semibold uppercase transition hover:text-[#1000ff] sm:text-lg"
           >
-            Explore the workspace <span className="ml-2 text-xl text-[#1000ff]">→</span>
+            {authenticated ? "Open your workspace" : "Explore the workspace"} <span className="ml-2 text-xl text-[#1000ff]">→</span>
           </Link>
         </section>
 
@@ -276,7 +296,7 @@ export default function HomePage() {
               <p className="font-[family-name:var(--font-dm-mono)] text-[9px] tracking-wide text-white/80 sm:text-[10px]">
                 PAGE CITATIONS · EVIDENCE EXCERPTS · CONTEXT
               </p>
-              <Link href="/register" className="mt-7 block text-sm font-semibold uppercase">
+              <Link href={authenticated ? "/chat" : "/register"} className="mt-7 block text-sm font-semibold uppercase">
                 Explore citations <span className="ml-1 text-xl">→</span>
               </Link>
               <div className="pointer-events-none absolute -bottom-20 -right-9 size-40 rounded-full border border-white/20 after:absolute after:inset-5 after:rounded-full after:border after:border-dashed after:border-white/25" />
@@ -293,7 +313,7 @@ export default function HomePage() {
               <p className="font-[family-name:var(--font-dm-mono)] text-[9px] tracking-wide text-white/80 sm:text-[10px]">
                 PRIVATE BY DESIGN · CURRENT VERSIONS · HUMAN CONTROL
               </p>
-              <Link href="/register" className="mt-7 block text-sm font-semibold uppercase">
+              <Link href={authenticated ? "/chat" : "/register"} className="mt-7 block text-sm font-semibold uppercase">
                 How it works <span className="ml-1 text-xl">→</span>
               </Link>
               <div className="pointer-events-none absolute -bottom-20 -right-9 size-40 rounded-full border border-white/20 after:absolute after:inset-5 after:rounded-full after:border after:border-dashed after:border-white/25" />
@@ -330,13 +350,13 @@ export default function HomePage() {
               Your documents. Your decisions.
             </p>
             <Link
-              href="/register"
+              href={authenticated ? "/chat" : "/register"}
               className="inline-flex h-12 items-center justify-center gap-3 rounded-full bg-[#1000ff] px-6 text-[11px] font-semibold uppercase tracking-[0.12em] text-white transition hover:bg-[#3600dd]"
             >
-              Create your private workspace <ArrowRight size={15} />
+              {authenticated ? "Open your workspace" : "Create your private workspace"} <ArrowRight size={15} />
             </Link>
             <p className="text-xs text-[#66666c]">
-              Already have an account? <Link href="/login" className="font-semibold text-[#1000ff] underline">Sign in</Link>
+              {authenticated ? "Already signed in? " : "Already have an account? "}<Link href={authenticated ? "/chat" : "/login"} className="font-semibold text-[#1000ff] underline">{authenticated ? "Open your workspace" : "Sign in"}</Link>
             </p>
           </div>
         </section>

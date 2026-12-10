@@ -1,0 +1,18 @@
+{
+  "name": "doclens",
+  "version": "1.0.0",
+  "description": "Private document Q&A with source-grounded answers.",
+  "scripts": {
+    "dev": "npm run db:up && npm run db:migrate && concurrently -k -n web,api,worker -c cyan,blue,magenta \"npm --prefix frontend run dev\" \"npm --prefix backend run dev:api\" \"npm --prefix backend run dev:worker\"",
+    "db:up": "docker compose up -d --wait db",
+    "db:down": "docker compose down",
+    "db:migrate": "npm --prefix backend run db:migrate",
+    "typecheck": "npm --prefix backend run typecheck && npm --prefix frontend run typecheck",
+    "test": "npm --prefix backend test",
+    "build": "npm --prefix backend run build && npm --prefix frontend run build"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.5"
+  },
+  "private": true
+}

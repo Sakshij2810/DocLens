@@ -1,0 +1,245 @@
+import type { Request, Response } from "express";
+import { createHash, randomUUID } from "node:crypto";
+import { mkdir, writeFile, unlink } from "node:fs/promises";
+import path from "node:path";
+import { pool } from "../db.js";
+
+const storageRoot = path.resolve(process.cwd(), process.env.DOCUMENT_STORAGE_PATH ?? "data/uploads");
+
+function getUserId(request: Request): string | null {
+  return request.userId ?? null;
+}
+
+function getSafeFilename(originalName: string): string | null {
+  const filename = path.basename(originalName.replace(/\\/g, "/")).trim();
+
+  if (
+    !filename ||
+    filename.length > 255 ||
+    /[\u0000-\u001f\u007f]/.test(filename) ||
+    !filename.toLowerCase().endsWith(".pdf")
+  ) {
+    return null;
+  }
+
+  return filename;
+}
+
+export async function uploadDocument(request: Request, response: Response) {
+  const userId = getUserId(request);
+  if (!userId) {
+    return response.status(401).json({ error: "Authentication required." });
+  }
+
+  const file = request.file;
+
+  if (!file) {
+    return response.status(400).json({ error: "Choose a PDF file to upload." });
+  }
+
+  if (
+    file.size === 0 ||
+    file.buffer.length < 5 ||
+    file.buffer.subarray(0, 5).toString("ascii") !== "%PDF-"
+  ) {
+    return response.status(415).json({ error: "The uploaded file is not a valid PDF." });
+  }
+
+  const filename = getSafeFilename(file.originalname);
+
+  if (!filename) {
+    return response.status(400).json({
+      error: "Use a valid PDF filename of 255 characters or fewer.",
+    });
+  }
+
+  const documentId = randomUUID();
+  const versionId = randomUUID();
+  const storageKey = `${versionId}.pdf`;
+  const filePath = path.join(storageRoot, storageKey);
+  const checksum = createHash("sha256").update(file.buffer).digest("hex");
+
+  let fileWritten = false;
+  let client;
+
+  try {
+    await mkdir(storageRoot, { recursive: true });
+    await writeFile(filePath, file.buffer, { flag: "wx", mode: 0o600 });
+    fileWritten = true;
+
+    client = await pool.connect();
+    await client.query("BEGIN");
+
+    await client.query(
+      `INSERT INTO documents
+        (id, user_id, filename, mime_type, size_bytes, checksum_sha256, storage_key, status)
+       VALUES ($1, $2, $3, 'application/pdf', $4, $5, $6, 'processing')`,
+      [documentId, userId, filename, file.size, checksum, storageKey],
+    );
+
+    await client.query(
+      `INSERT INTO document_versions
+        (id, document_id, user_id, version_number, storage_key, checksum_sha256, status)
+       VALUES ($1, $2, $3, 1, $4, $5, 'queued')`,
+      [versionId, documentId, userId, storageKey, checksum],
+    );
+
+    await client.query(
+      `INSERT INTO ingestion_jobs (document_version_id, user_id, status)
+       VALUES ($1, $2, 'queued')`,
+      [versionId, userId],
+    );
+
+    await client.query("COMMIT");
+
+    return response.status(202).json({
+      document: {
+        id: documentId,
+        filename,
+        mimeType: "application/pdf",
+        sizeBytes: file.size,
+        status: "processing",
+        latestVersion: {
+          id: versionId,
+          versionNumber: 1,
+          status: "queued",
+        },
+        createdAt: new Date().toISOString(),
+      },
+      message: "PDF uploaded and queued. Document processing is not yet available.",
+    });
+  } catch (error) {
+    if (client) {
+      await client.query("ROLLBACK").catch(() => undefined);
+    }
+
+    if (fileWritten) {
+      await unlink(filePath).catch(() => undefined);
+    }
+
+    console.error("Document upload failed:", error);
+    return response.status(500).json({
+      error: "The PDF could not be saved. Please try again.",
+    });
+  } finally {
+    client?.release();
+  }
+}
+
+export async function listDocuments(request: Request, response: Response) {
+  const userId = getUserId(request);
+  if (!userId) {
+    return response.status(401).json({ error: "Authentication required." });
+  }
+
+  try {
+    const result = await pool.query(
+      `SELECT
+         d.id, d.filename, d.mime_type, d.size_bytes, d.status,
+         d.created_at, d.updated_at,
+         latest.version_number, latest.version_status
+       FROM documents d
+       LEFT JOIN LATERAL (
+         SELECT version_number, status AS version_status
+         FROM document_versions
+         WHERE document_id = d.id AND user_id = d.user_id
+         ORDER BY version_number DESC
+         LIMIT 1
+       ) latest ON true
+       WHERE d.user_id = $1 AND d.deleted_at IS NULL
+       ORDER BY d.created_at DESC`,
+      [userId],
+    );
+
+    return response.json({ documents: result.rows });
+  } catch (error) {
+    console.error("Document listing failed:", error);
+    return response.status(500).json({ error: "Could not load your documents." });
+  }
+}
+
+export async function getDocument(request: Request, response: Response) {
+  const userId = getUserId(request);
+  if (!userId) {
+    return response.status(401).json({ error: "Authentication required." });
+  }
+
+  try {
+    const result = await pool.query(
+      `SELECT
+         d.id, d.filename, d.mime_type, d.size_bytes, d.status,
+         d.created_at, d.updated_at,
+         latest.id AS version_id,
+         latest.version_number,
+         latest.status AS version_status
+       FROM documents d
+       LEFT JOIN LATERAL (
+         SELECT id, version_number, status
+         FROM document_versions
+         WHERE document_id = d.id AND user_id = d.user_id
+         ORDER BY version_number DESC
+         LIMIT 1
+       ) latest ON true
+       WHERE d.id = $1 AND d.user_id = $2 AND d.deleted_at IS NULL
+       LIMIT 1`,
+      [request.params.id, userId],
+    );
+
+    const document = result.rows[0];
+
+    if (!document) {
+      return response.status(404).json({ error: "Document not found." });
+    }
+
+    return response.json({ document });
+  } catch (error) {
+    console.error("Document detail lookup failed:", error);
+    return response.status(500).json({ error: "Could not load this document." });
+  }
+}
+
+export async function downloadDocument(request: Request, response: Response) {
+  const userId = getUserId(request);
+  if (!userId) {
+    return response.status(401).json({ error: "Authentication required." });
+  }
+
+  try {
+    const result = await pool.query<{ filename: string; storage_key: string }>(
+      `SELECT d.filename, latest.storage_key
+       FROM documents d
+       JOIN LATERAL (
+         SELECT storage_key
+         FROM document_versions
+         WHERE document_id = d.id AND user_id = d.user_id
+         ORDER BY version_number DESC
+         LIMIT 1
+       ) latest ON true
+       WHERE d.id = $1 AND d.user_id = $2 AND d.deleted_at IS NULL
+       LIMIT 1`,
+      [request.params.id, userId],
+    );
+
+    const document = result.rows[0];
+
+    if (!document) {
+      return response.status(404).json({ error: "Document not found." });
+    }
+
+    const filePath = path.resolve(storageRoot, document.storage_key);
+    const relativePath = path.relative(storageRoot, filePath);
+
+    if (relativePath.startsWith("..") || path.isAbsolute(relativePath)) {
+      return response.status(404).json({ error: "Document file not found." });
+    }
+
+    return response.download(filePath, document.filename, (error) => {
+      if (error && !response.headersSent) {
+        response.status(404).json({ error: "Document file not found." });
+      }
+    });
+  } catch (error) {
+    console.error("Document download failed:", error);
+    return response.status(500).json({ error: "Could not download this document." });
+  }
+}
