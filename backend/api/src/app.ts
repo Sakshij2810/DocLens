@@ -4,7 +4,7 @@ import cookieParser from "cookie-parser";
 import express from "express";
 import rateLimit from "express-rate-limit";
 import helmet from "helmet";
-import { pool } from "./db.js";
+import { pool } from "./config/db.js";
 import authRouter from "./routes/auth.routes.js";
 import documentsRouter from "./routes/documents.routes.js";
 import { z } from "zod";
@@ -56,7 +56,8 @@ export function createApp() {
   app.get("/api/status", (_request, response) =>
     response.json({
       status: "foundation",
-      message: "Document upload and library endpoints are available; ingestion is not yet active.",
+      message:
+        "Document upload and library endpoints are available; ingestion is not yet active.",
     }),
   );
 

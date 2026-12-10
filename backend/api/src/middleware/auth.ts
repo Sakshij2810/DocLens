@@ -1,9 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
-import { pool } from "../db.js";
-import {
-  hashSessionToken,
-  SESSION_COOKIE_NAME,
-} from "../auth/session.js";
+import { pool } from "../config/db.js";
+import { hashSessionToken, SESSION_COOKIE_NAME } from "../auth/session.js";
 
 declare global {
   namespace Express {
@@ -47,6 +44,8 @@ export async function requireAuth(
     request.userId = session.user_id;
     next();
   } catch {
-    response.status(500).json({ error: "Authentication could not be verified." });
+    response
+      .status(500)
+      .json({ error: "Authentication could not be verified." });
   }
 }

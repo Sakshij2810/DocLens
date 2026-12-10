@@ -4,7 +4,7 @@ import { rm } from "node:fs/promises";
 import path from "node:path";
 import request from "supertest";
 import { createApp } from "../src/app.js";
-import { pool } from "../src/db.js";
+import { pool } from "../src/config/db.js";
 import { MAX_PDF_SIZE } from "../src/middleware/upload-pdf.js";
 
 const app = createApp();

@@ -2,9 +2,12 @@ import type { Request, Response } from "express";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, writeFile, unlink } from "node:fs/promises";
 import path from "node:path";
-import { pool } from "../db.js";
+import { pool } from "../config/db.js";
 
-const storageRoot = path.resolve(process.cwd(), process.env.DOCUMENT_STORAGE_PATH ?? "data/uploads");
+const storageRoot = path.resolve(
+  process.cwd(),
+  process.env.DOCUMENT_STORAGE_PATH ?? "data/uploads",
+);
 
 function getUserId(request: Request): string | null {
   return request.userId ?? null;
@@ -42,7 +45,9 @@ export async function uploadDocument(request: Request, response: Response) {
     file.buffer.length < 5 ||
     file.buffer.subarray(0, 5).toString("ascii") !== "%PDF-"
   ) {
-    return response.status(415).json({ error: "The uploaded file is not a valid PDF." });
+    return response
+      .status(415)
+      .json({ error: "The uploaded file is not a valid PDF." });
   }
 
   const filename = getSafeFilename(file.originalname);
@@ -106,7 +111,8 @@ export async function uploadDocument(request: Request, response: Response) {
         },
         createdAt: new Date().toISOString(),
       },
-      message: "PDF uploaded and queued. Document processing is not yet available.",
+      message:
+        "PDF uploaded and queued. Document processing is not yet available.",
     });
   } catch (error) {
     if (client) {
@@ -154,7 +160,9 @@ export async function listDocuments(request: Request, response: Response) {
     return response.json({ documents: result.rows });
   } catch (error) {
     console.error("Document listing failed:", error);
-    return response.status(500).json({ error: "Could not load your documents." });
+    return response
+      .status(500)
+      .json({ error: "Could not load your documents." });
   }
 }
 
@@ -194,7 +202,9 @@ export async function getDocument(request: Request, response: Response) {
     return response.json({ document });
   } catch (error) {
     console.error("Document detail lookup failed:", error);
-    return response.status(500).json({ error: "Could not load this document." });
+    return response
+      .status(500)
+      .json({ error: "Could not load this document." });
   }
 }
 
@@ -240,6 +250,8 @@ export async function downloadDocument(request: Request, response: Response) {
     });
   } catch (error) {
     console.error("Document download failed:", error);
-    return response.status(500).json({ error: "Could not download this document." });
+    return response
+      .status(500)
+      .json({ error: "Could not download this document." });
   }
 }

@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import { z } from "zod";
-import { pool } from "../db.js";
+import { pool } from "../config/db.js";
 import { hashPassword, verifyPassword } from "../auth/password.js";
 import {
   generateSessionToken,
@@ -10,10 +10,12 @@ import {
   SESSION_DURATION_MS,
 } from "../auth/session.js";
 
-const credentialsSchema = z.object({
-  email: z.string().trim().email().max(254),
-  password: z.string().min(8).max(128),
-}).strict();
+const credentialsSchema = z
+  .object({
+    email: z.string().trim().email().max(254),
+    password: z.string().min(8).max(128),
+  })
+  .strict();
 
 function setSessionCookie(response: Response, token: string): void {
   response.cookie(SESSION_COOKIE_NAME, token, {
@@ -127,7 +129,10 @@ export async function login(request: Request, response: Response) {
 
     const user = result.rows[0];
 
-    if (!user || !(await verifyPassword(parsed.data.password, user.password_hash))) {
+    if (
+      !user ||
+      !(await verifyPassword(parsed.data.password, user.password_hash))
+    ) {
       return response.status(401).json({ error: "Invalid email or password." });
     }
 
@@ -152,10 +157,9 @@ export async function logout(request: Request, response: Response) {
 
   try {
     if (typeof token === "string" && token.length > 0) {
-      await pool.query(
-        "DELETE FROM sessions WHERE token_hash = $1",
-        [hashSessionToken(token)],
-      );
+      await pool.query("DELETE FROM sessions WHERE token_hash = $1", [
+        hashSessionToken(token),
+      ]);
     }
 
     clearSessionCookie(response);
