@@ -17,6 +17,7 @@ import {
   Settings2,
   Sparkles,
   Upload,
+  Trash2,
   X,
 } from "lucide-react";
 
@@ -123,6 +124,7 @@ export default function ChatPage() {
   const [documentsLoading, setDocumentsLoading] = useState(false);
   const [documentsError, setDocumentsError] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [deletingDocumentId, setDeletingDocumentId] = useState<string | null>(null);
   const [uploadMessage, setUploadMessage] = useState("");
   const [uploadError, setUploadError] = useState("");
   const [view, setView] = useState<WorkspaceView>("conversations");
@@ -312,6 +314,54 @@ export default function ChatPage() {
       setChatError(failure instanceof Error ? failure.message : "Unable to send your question.");
     } finally {
       setSending(false);
+    }
+  }
+
+  async function handleDeleteDocument(document: DocumentRecord) {
+    if (deletingDocumentId) return;
+
+    const confirmed = window.confirm(
+      `Permanently delete "${document.filename}" and all its indexed content? This cannot be undone.`,
+    );
+
+    if (!confirmed) return;
+
+    setDeletingDocumentId(document.id);
+    setDocumentsError("");
+
+    try {
+      const response = await fetch(`/api/documents/${document.id}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error ?? "The document could not be deleted.");
+      }
+
+      setDocuments((current) =>
+        current.filter((item) => item.id !== document.id),
+      );
+
+      setUploadMessage(`"${document.filename}" was deleted.`);
+      setMessages((current) =>
+        current.map((message) =>
+          message.role === "assistant"
+            ? { ...message, citations: (message.citations ?? []).filter(
+                (citation) => citation.filename !== document.filename,
+              ) }
+            : message,
+        ),
+      );
+    } catch (failure) {
+      setDocumentsError(
+        failure instanceof Error
+          ? failure.message
+          : "The document could not be deleted.",
+      );
+    } finally {
+      setDeletingDocumentId(null);
     }
   }
 
@@ -753,6 +803,16 @@ export default function ChatPage() {
                           >
                             Download
                           </a>
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteDocument(document)}
+                            disabled={deletingDocumentId !== null}
+                            aria-label={`Delete ${document.filename}`}
+                            className="flex items-center gap-1.5 text-xs text-neutral-400 transition hover:text-white disabled:opacity-40"
+                          >
+                            <Trash2 size={14} />
+                            {deletingDocumentId === document.id ? "Deleting…" : "Delete"}
+                          </button>
                         </div>
                       </article>
                     ))}

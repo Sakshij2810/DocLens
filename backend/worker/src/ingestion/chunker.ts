@@ -20,46 +20,63 @@ export interface ChunkOptions {
 
 type PageLine =
   | { kind: "text"; text: string }
-  | { kind: "table"; cells: string[] };
+  | { kind: "table"; cells: string[]; tableGroupIndex: number };
 
 const DEFAULT_MAX_CHARACTERS = 2400;
 const DEFAULT_OVERLAP_CHARACTERS = 250;
 
-function normalize(value: string): string {
-  return value
-    .toLocaleLowerCase()
-    .replace(/\s+/g, "")
-    .replace(/[^\p{L}\p{N}]/gu, "");
-}
+function getPageLines(page: ExtractedPage): PageLine[] {
+  const rowsByLine = new Map<number, ExtractedTableRow>();
+  const consumedLines = new Set<number>();
 
-function getTableRowMap(
-  rows: ExtractedTableRow[],
-): Map<string, ExtractedTableRow[]> {
-  const map = new Map<string, ExtractedTableRow[]>();
+  for (const row of page.tableRows) {
+    const [firstLine, ...continuationLines] = row.sourceLineIndexes;
 
-  for (const row of rows) {
-    const key = normalize(row.cells.join(" "));
-    const existing = map.get(key) ?? [];
-    existing.push(row);
-    map.set(key, existing);
+    if (
+      firstLine === undefined ||
+      !Number.isInteger(firstLine) ||
+      firstLine < 0 ||
+      firstLine >= page.lines.length ||
+      rowsByLine.has(firstLine)
+    ) {
+      continue;
+    }
+
+    rowsByLine.set(firstLine, row);
+
+    for (const lineIndex of continuationLines) {
+      if (
+        Number.isInteger(lineIndex) &&
+        lineIndex >= 0 &&
+        lineIndex < page.lines.length
+      ) {
+        consumedLines.add(lineIndex);
+      }
+    }
   }
 
-  return map;
-}
+  const result: PageLine[] = [];
 
-function getPageLines(page: ExtractedPage): PageLine[] {
-  const tableRows = getTableRowMap(page.tableRows);
+  page.lines.forEach((line, index) => {
+    if (consumedLines.has(index)) return;
 
-  return page.lines
-    .filter((line) => line.text.trim().length > 0)
-    .map((line) => {
-      const matchingRows = tableRows.get(normalize(line.text));
-      const matchingRow = matchingRows?.shift();
+    const row = rowsByLine.get(index);
 
-      return matchingRow
-        ? { kind: "table" as const, cells: matchingRow.cells }
-        : { kind: "text" as const, text: line.text.trim() };
-    });
+    if (row) {
+      result.push({
+        kind: "table",
+        cells: row.cells,
+        tableGroupIndex: row.tableGroupIndex,
+      });
+    } else if (line.text.trim()) {
+      result.push({
+        kind: "text",
+        text: line.text.trim(),
+      });
+    }
+  });
+
+  return result;
 }
 
 function getSectionTitle(lines: PageLine[]): string | null {
@@ -239,18 +256,22 @@ export function chunkPdf(
 
     const tableGroups: Array<
       { kind: "text"; text: string } |
-      { kind: "table"; rows: string[] }
+      { kind: "table"; tableGroupIndex: number; rows: string[] }
     > = [];
 
     for (const line of lines) {
       const previous = tableGroups.at(-1);
 
       if (line.kind === "table") {
-        if (previous?.kind === "table") {
+        if (
+          previous?.kind === "table" &&
+          previous.tableGroupIndex === line.tableGroupIndex
+        ) {
           previous.rows.push(line.cells.join(" | "));
         } else {
           tableGroups.push({
             kind: "table",
+            tableGroupIndex: line.tableGroupIndex,
             rows: [line.cells.join(" | ")],
           });
         }

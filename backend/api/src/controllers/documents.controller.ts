@@ -275,3 +275,97 @@ export async function downloadDocument(request: Request, response: Response) {
       .json({ error: "Could not download this document." });
   }
 }
+
+
+export async function deleteDocument(request: Request, response: Response) {
+  const userId = getUserId(request);
+
+  if (!userId) {
+    return response.status(401).json({ error: "Authentication required." });
+  }
+
+  const client = await pool.connect();
+  let storageKeys: string[] = [];
+
+  try {
+    await client.query("BEGIN");
+
+    const document = await client.query<{
+      storage_key: string;
+    }>(
+      `SELECT d.storage_key
+       FROM documents d
+       WHERE d.id = $1
+         AND d.user_id = $2
+         AND d.deleted_at IS NULL
+       FOR UPDATE`,
+      [request.params.id, userId],
+    );
+
+    if (!document.rows.length) {
+      await client.query("ROLLBACK");
+      return response.status(404).json({ error: "Document not found." });
+    }
+
+    const versions = await client.query<{ storage_key: string }>(
+      `SELECT storage_key
+       FROM document_versions
+       WHERE document_id = $1 AND user_id = $2`,
+      [request.params.id, userId],
+    );
+
+    const documentStorageKey = document.rows[0]?.storage_key;
+
+    if (!documentStorageKey) {
+      throw new Error("DOCUMENT_STORAGE_KEY_MISSING");
+    }
+
+    storageKeys = [
+      ...new Set([
+        documentStorageKey,
+        ...versions.rows.map((row) => row.storage_key),
+      ]),
+    ];
+
+    const deleted = await client.query(
+      `DELETE FROM documents
+       WHERE id = $1 AND user_id = $2
+       RETURNING id`,
+      [request.params.id, userId],
+    );
+
+    if (!deleted.rowCount) {
+      throw new Error("DOCUMENT_DELETE_FAILED");
+    }
+
+    await client.query("COMMIT");
+
+    // Database cascades remove versions, chunks, pages, jobs and citations.
+    // Remove every original PDF only after the database transaction commits.
+    for (const storageKey of storageKeys) {
+      const filePath = path.resolve(storageRoot, storageKey);
+      const relativePath = path.relative(storageRoot, filePath);
+
+      if (relativePath.startsWith("..") || path.isAbsolute(relativePath)) {
+        console.error("Skipped unsafe document storage key during deletion.");
+        continue;
+      }
+
+      await unlink(filePath).catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== "ENOENT") {
+          console.error("Document file cleanup failed:", error);
+        }
+      });
+    }
+
+    return response.status(204).end();
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    console.error("Document deletion failed:", error);
+    return response.status(500).json({
+      error: "The document could not be deleted. Please try again.",
+    });
+  } finally {
+    client.release();
+  }
+}

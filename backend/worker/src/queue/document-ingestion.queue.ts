@@ -34,11 +34,8 @@ export const ingestionQueue = new Queue<IngestionJobData>(
   {
     connection: redisConnection,
     defaultJobOptions: {
-      attempts: 3,
-      backoff: {
-        type: "exponential",
-        delay: 5_000,
-      },
+      // PostgreSQL and the transactional outbox own retry policy.
+      attempts: 1,
       removeOnComplete: {
         age: 24 * 60 * 60,
         count: 1_000,

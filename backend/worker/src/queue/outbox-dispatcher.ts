@@ -10,6 +10,7 @@ const LOCK_TIMEOUT_SECONDS = 60;
 interface OutboxEvent {
   id: string;
   ingestion_job_id: string;
+  delivery_generation: number;
 }
 
 interface DispatcherOptions {
@@ -36,25 +37,31 @@ export class OutboxDispatcher {
 
       const result = await client.query<OutboxEvent>(
         `WITH pending AS (
-           SELECT id
-           FROM ingestion_outbox
-           WHERE published_at IS NULL
-             AND available_at <= NOW()
+           SELECT outbox.id
+           FROM ingestion_outbox outbox
+           JOIN ingestion_jobs job
+             ON job.id = outbox.ingestion_job_id
+           WHERE outbox.published_at IS NULL
+             AND outbox.available_at <= NOW()
+             AND job.status = 'queued'
              AND (
-               locked_at IS NULL
-               OR locked_at < NOW() - ($2 * INTERVAL '1 second')
+               outbox.locked_at IS NULL
+               OR outbox.locked_at < NOW() - ($2 * INTERVAL '1 second')
              )
-           ORDER BY available_at, created_at
+           ORDER BY outbox.available_at, outbox.created_at
            LIMIT $1
-           FOR UPDATE SKIP LOCKED
+           FOR UPDATE OF outbox SKIP LOCKED
          )
          UPDATE ingestion_outbox AS outbox
          SET locked_at = NOW(),
              locked_by = $3,
              updated_at = NOW()
-         FROM pending
+         FROM pending, ingestion_jobs AS job
          WHERE outbox.id = pending.id
-         RETURNING outbox.id, outbox.ingestion_job_id`,
+           AND job.id = outbox.ingestion_job_id
+           AND job.status = 'queued'
+         RETURNING outbox.id, outbox.ingestion_job_id,
+           outbox.delivery_generation`,
         [BATCH_SIZE, LOCK_TIMEOUT_SECONDS, this.workerId],
       );
 
@@ -79,7 +86,9 @@ export class OutboxDispatcher {
       await this.options.queue.add(
         "ingest-document",
         { ingestionJobId: event.ingestion_job_id },
-        { jobId: event.ingestion_job_id },
+        {
+          jobId: `${event.ingestion_job_id}-${event.delivery_generation}`,
+        },
       );
 
       await this.options.pool.query(

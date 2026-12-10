@@ -13,6 +13,181 @@ export interface IngestionJob {
 
 const LEASE_TIMEOUT_MINUTES = 5;
 
+export const INGESTION_BULLMQ_LOCK_DURATION_MS = 300_000;
+export const INGESTION_LEASE_TIMEOUT_MINUTES =
+  Math.ceil(INGESTION_BULLMQ_LOCK_DURATION_MS / 60_000) + 1;
+const RECOVERY_BATCH_SIZE = 50;
+
+export interface LeaseRecoveryResult {
+  requeued: number;
+  failed: number;
+}
+
+/**
+ * Recover jobs whose PostgreSQL worker lease expired.
+ * PostgreSQL remains authoritative; the outbox republishes recovered jobs.
+ */
+export async function recoverExpiredJobs(
+  pool: Pool,
+): Promise<LeaseRecoveryResult> {
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    const failedResult = await client.query<{ count: number }>(
+      `WITH expired AS (
+         SELECT j.id, j.document_version_id, j.user_id, v.document_id
+         FROM ingestion_jobs j
+         JOIN document_versions v
+           ON v.id = j.document_version_id
+          AND v.user_id = j.user_id
+         JOIN documents d
+           ON d.id = v.document_id
+          AND d.user_id = v.user_id
+         WHERE j.status = 'processing'
+           AND j.attempts >= j.max_attempts
+           AND (
+             j.locked_at IS NULL
+             OR j.locked_at < NOW() - ($1 * INTERVAL '1 minute')
+           )
+           AND d.deleted_at IS NULL
+           AND d.status <> 'deleting'
+         ORDER BY j.locked_at NULLS FIRST
+         LIMIT $2
+         FOR UPDATE OF j SKIP LOCKED
+       ),
+       failed_jobs AS (
+         UPDATE ingestion_jobs j
+         SET status = 'failed',
+             locked_at = NULL,
+             locked_by = NULL,
+             last_error_code = 'WORKER_LEASE_EXHAUSTED',
+             updated_at = NOW()
+         FROM expired e
+         WHERE j.id = e.id
+         RETURNING j.document_version_id, j.user_id
+       ),
+       failed_versions AS (
+         UPDATE document_versions v
+         SET status = 'failed',
+             error_code = 'WORKER_LEASE_EXHAUSTED',
+             updated_at = NOW()
+         FROM failed_jobs f
+         WHERE v.id = f.document_version_id
+           AND v.user_id = f.user_id
+           AND v.status = 'processing'
+         RETURNING v.document_id, v.user_id
+       ),
+       updated_documents AS (
+         UPDATE documents d
+         SET status = CASE
+               WHEN d.active_version_id IS NULL THEN 'failed'
+               ELSE 'ready'
+             END,
+             updated_at = NOW()
+         FROM failed_versions f
+         WHERE d.id = f.document_id
+           AND d.user_id = f.user_id
+           AND d.deleted_at IS NULL
+           AND d.status <> 'deleting'
+         RETURNING d.id
+       )
+       SELECT COUNT(*)::int AS count FROM failed_jobs`,
+      [INGESTION_LEASE_TIMEOUT_MINUTES, RECOVERY_BATCH_SIZE],
+    );
+
+    const requeuedResult = await client.query<{ count: number }>(
+      `WITH expired AS (
+         SELECT j.id, j.document_version_id, j.user_id, v.document_id
+         FROM ingestion_jobs j
+         JOIN document_versions v
+           ON v.id = j.document_version_id
+          AND v.user_id = j.user_id
+         JOIN documents d
+           ON d.id = v.document_id
+          AND d.user_id = v.user_id
+         WHERE j.status = 'processing'
+           AND j.attempts < j.max_attempts
+           AND (
+             j.locked_at IS NULL
+             OR j.locked_at < NOW() - ($1 * INTERVAL '1 minute')
+           )
+           AND d.deleted_at IS NULL
+           AND d.status <> 'deleting'
+         ORDER BY j.locked_at NULLS FIRST
+         LIMIT $2
+         FOR UPDATE OF j SKIP LOCKED
+       ),
+       requeued AS (
+         UPDATE ingestion_jobs j
+         SET status = 'queued',
+             available_at = NOW(),
+             locked_at = NULL,
+             locked_by = NULL,
+             last_error_code = 'WORKER_LEASE_EXPIRED',
+             updated_at = NOW()
+         FROM expired e
+         WHERE j.id = e.id
+         RETURNING j.id, j.document_version_id, j.user_id, e.document_id
+       ),
+       updated_versions AS (
+         UPDATE document_versions v
+         SET status = 'queued',
+             error_code = 'WORKER_LEASE_EXPIRED',
+             updated_at = NOW()
+         FROM requeued r
+         WHERE v.id = r.document_version_id
+           AND v.user_id = r.user_id
+           AND v.status = 'processing'
+         RETURNING v.id
+       ),
+       reset_outbox AS (
+         UPDATE ingestion_outbox o
+         SET published_at = NULL,
+             delivery_generation = delivery_generation + 1,
+             available_at = NOW(),
+             locked_at = NULL,
+             locked_by = NULL,
+             last_error = NULL,
+             updated_at = NOW()
+         FROM requeued r
+         WHERE o.ingestion_job_id = r.id
+         RETURNING o.id
+       ),
+       updated_documents AS (
+         UPDATE documents d
+         SET status = CASE
+               WHEN d.active_version_id IS NULL THEN 'processing'
+               ELSE 'ready'
+             END,
+             updated_at = NOW()
+         FROM requeued r
+         WHERE d.id = r.document_id
+           AND d.user_id = r.user_id
+           AND d.deleted_at IS NULL
+           AND d.status <> 'deleting'
+         RETURNING d.id
+       )
+       SELECT COUNT(*)::int AS count FROM requeued`,
+      [INGESTION_LEASE_TIMEOUT_MINUTES, RECOVERY_BATCH_SIZE],
+    );
+
+    await client.query("COMMIT");
+
+    return {
+      failed: failedResult.rows[0]?.count ?? 0,
+      requeued: requeuedResult.rows[0]?.count ?? 0,
+    };
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+
 export async function claimNextJob(
   pool: Pool,
   workerId: string,

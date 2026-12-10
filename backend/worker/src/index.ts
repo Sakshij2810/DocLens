@@ -11,7 +11,13 @@ import {
   type IngestionJobData,
 } from "./queue/document-ingestion.queue.js";
 import { OutboxDispatcher } from "./queue/outbox-dispatcher.js";
+import {
+  INGESTION_BULLMQ_LOCK_DURATION_MS,
+  recoverExpiredJobs,
+} from "./queue/ingestion-queue.js";
 import { processIngestionJob } from "./ingestion/ingestion-processor.js";
+
+const RECOVERY_INTERVAL_MS = 30_000;
 
 const config = z.object({
   GEMINI_API_KEY: z.string().min(1),
@@ -37,13 +43,43 @@ async function run(): Promise<void> {
     console.error("BullMQ worker Redis error:", error.message);
   });
 
+  const runLeaseRecovery = async (): Promise<void> => {
+    try {
+      const result = await recoverExpiredJobs(pool);
+
+      if (result.requeued > 0 || result.failed > 0) {
+        console.log(
+          `Ingestion lease recovery: ${result.requeued} requeued, ${result.failed} failed.`,
+        );
+      }
+    } catch (error) {
+      console.error("Ingestion lease recovery failed:", error);
+    }
+  };
+
+  // Recover abandoned PostgreSQL leases before dispatching queued work.
+  await runLeaseRecovery();
+
+  let recoveryInFlight: Promise<void> | null = null;
+
+  const recoveryTimer = setInterval(() => {
+    if (recoveryInFlight) return;
+
+    recoveryInFlight = runLeaseRecovery().finally(() => {
+      recoveryInFlight = null;
+    });
+  }, RECOVERY_INTERVAL_MS);
+
+  recoveryTimer.unref?.();
+
+  // Start consuming deliveries only after initial PostgreSQL recovery.
   const worker = new Worker<IngestionJobData>(
     INGESTION_QUEUE_NAME,
     (job) => processIngestionJob(job, { pool, embeddings }),
     {
       connection: workerConnection,
       concurrency: 2,
-      lockDuration: 300_000,
+      lockDuration: INGESTION_BULLMQ_LOCK_DURATION_MS,
       stalledInterval: 30_000,
     },
   );
@@ -73,7 +109,12 @@ async function run(): Promise<void> {
     console.log(`Received ${signal}; shutting down ingestion worker.`);
 
     dispatcher.stop();
-    await dispatcherPromise;
+    clearInterval(recoveryTimer);
+
+    await Promise.all([
+      dispatcherPromise,
+      recoveryInFlight ?? Promise.resolve(),
+    ]);
 
     await Promise.allSettled([
       worker.close(),
