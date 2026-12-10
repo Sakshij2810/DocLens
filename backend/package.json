@@ -1,7 +1,9 @@
 {
   "name": "doclens-backend",
   "private": true,
-  "engines": { "node": ">=20.9" },
+  "engines": {
+    "node": ">=20.9"
+  },
   "scripts": {
     "dev": "npm run dev:api",
     "dev:all": "concurrently -k -n api,worker -c blue,magenta \"npm run dev:api\" \"npm run dev:worker\"",
@@ -14,7 +16,8 @@
     "start:worker": "node worker/dist/index.js",
     "typecheck": "npm run typecheck:api && npm run typecheck:worker",
     "typecheck:api": "tsc --noEmit -p api/tsconfig.json",
-    "typecheck:worker": "tsc --noEmit -p worker/tsconfig.json"
+    "typecheck:worker": "tsc --noEmit -p worker/tsconfig.json",
+    "test": "tsx --test api/tests/*.test.ts"
   },
   "dependencies": {
     "cookie-parser": "^1.4.7",

@@ -1,7 +1,9 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
 async function run() {
-  console.log("DocLens ingestion worker ready; queue consumer is scheduled for Phase 03.");
+  console.log(
+    "DocLens ingestion worker ready; queue consumer is scheduled for Phase 03.",
+  );
   while (true) await sleep(60_000);
 }
 
