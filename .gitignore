@@ -1,0 +1,12 @@
+node_modules/
+.next/
+dist/
+coverage/
+.turbo/
+.env
+.env.*
+!.env.example
+data/
+work/
+*.log
+.DS_Store
