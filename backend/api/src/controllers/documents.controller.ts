@@ -89,10 +89,19 @@ export async function uploadDocument(request: Request, response: Response) {
       [versionId, documentId, userId, storageKey, checksum],
     );
 
-    await client.query(
+    const ingestionJob = await client.query<{ id: string }>(
       `INSERT INTO ingestion_jobs (document_version_id, user_id, status)
-       VALUES ($1, $2, 'queued')`,
+       VALUES ($1, $2, 'queued')
+       RETURNING id`,
       [versionId, userId],
+    );
+
+    if (!ingestionJob.rows[0]) throw new Error("INGESTION_JOB_CREATE_FAILED");
+
+    await client.query(
+      `INSERT INTO ingestion_outbox (ingestion_job_id)
+       VALUES ($1)`,
+      [ingestionJob.rows[0].id],
     );
 
     await client.query("COMMIT");
@@ -112,7 +121,7 @@ export async function uploadDocument(request: Request, response: Response) {
         createdAt: new Date().toISOString(),
       },
       message:
-        "PDF uploaded and queued. Document processing is not yet available.",
+        "PDF uploaded successfully. Processing has started and the document will become searchable when indexing completes.",
     });
   } catch (error) {
     if (client) {
@@ -143,10 +152,16 @@ export async function listDocuments(request: Request, response: Response) {
       `SELECT
          d.id, d.filename, d.mime_type, d.size_bytes, d.status,
          d.created_at, d.updated_at,
-         latest.version_number, latest.version_status
+         latest.version_number, latest.version_status,
+         latest.extraction_quality, latest.searchable_page_count,
+         latest.low_quality_page_count, latest.empty_page_count,
+         latest.likely_scanned_page_count, latest.page_count
        FROM documents d
        LEFT JOIN LATERAL (
-         SELECT version_number, status AS version_status
+         SELECT version_number, status AS version_status,
+                extraction_quality, searchable_page_count,
+                low_quality_page_count, empty_page_count,
+                likely_scanned_page_count, page_count
          FROM document_versions
          WHERE document_id = d.id AND user_id = d.user_id
          ORDER BY version_number DESC
@@ -179,10 +194,15 @@ export async function getDocument(request: Request, response: Response) {
          d.created_at, d.updated_at,
          latest.id AS version_id,
          latest.version_number,
-         latest.status AS version_status
+         latest.status AS version_status,
+         latest.extraction_quality, latest.searchable_page_count,
+         latest.low_quality_page_count, latest.empty_page_count,
+         latest.likely_scanned_page_count, latest.page_count
        FROM documents d
        LEFT JOIN LATERAL (
-         SELECT id, version_number, status
+         SELECT id, version_number, status, extraction_quality,
+                searchable_page_count, low_quality_page_count,
+                empty_page_count, likely_scanned_page_count, page_count
          FROM document_versions
          WHERE document_id = d.id AND user_id = d.user_id
          ORDER BY version_number DESC

@@ -17,18 +17,23 @@
     "typecheck": "npm run typecheck:api && npm run typecheck:worker",
     "typecheck:api": "tsc --noEmit -p api/tsconfig.json",
     "typecheck:worker": "tsc --noEmit -p worker/tsconfig.json",
-    "test": "node --env-file=.env.test --import tsx --test api/tests/*.test.ts",
+    "test": "npm run db:test:migrate && node --env-file=.env.test --import tsx --test api/tests/*.test.ts worker/tests/*.test.ts",
     "db:migrate": "tsx scripts/migrate.ts",
-    "db:test:migrate": "node --env-file=.env.test --import tsx scripts/migrate.ts"
+    "db:test:migrate": "node --env-file=.env.test --import tsx scripts/migrate.ts",
+    "fixtures:generate": "node --import tsx scripts/generate-synthetic-pdfs.ts"
   },
   "dependencies": {
+    "@google/genai": "^2.32.0",
+    "bullmq": "^6.7.13",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^16.6.1",
     "express": "^5.1.0",
     "express-rate-limit": "8.7.5",
     "helmet": "^8.1.0",
+    "ioredis": "^6.1.1",
     "multer": "^2.5.0",
+    "pdfjs-dist": "^4.10.38",
     "pg": "^8.16.3",
     "zod": "^4.1.12"
   },
@@ -38,9 +43,11 @@
     "@types/express": "^5.0.3",
     "@types/multer": "^2.3.0",
     "@types/node": "^20.19.0",
+    "@types/pdfkit": "^0.17.7",
     "@types/pg": "^8.15.5",
     "@types/supertest": "^7.2.1",
     "concurrently": "^9.2.1",
+    "pdfkit": "^0.21.0",
     "supertest": "^7.3.2",
     "tsx": "^4.20.6",
     "typescript": "^5.9.3"
