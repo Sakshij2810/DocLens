@@ -20,7 +20,8 @@
     "test": "npm run db:test:migrate && node --env-file=.env.test --import tsx --test api/tests/*.test.ts worker/tests/*.test.ts",
     "db:migrate": "tsx scripts/migrate.ts",
     "db:test:migrate": "node --env-file=.env.test --import tsx scripts/migrate.ts",
-    "fixtures:generate": "node --import tsx scripts/generate-synthetic-pdfs.ts"
+    "fixtures:generate": "node --import tsx scripts/generate-synthetic-pdfs.ts",
+    "start:all": "node scripts/start-production.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.32.0",
