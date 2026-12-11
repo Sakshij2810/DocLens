@@ -32,15 +32,14 @@ The core product is designed around one principle: **an unsupported answer is wo
 
 The current submission is configured for local development using Docker Compose for infrastructure and Node.js processes for the application services. A public production deployment has not been configured or claimed.
 
-| Component             | Current deployment choice        | Production consideration                                        |
-| --------------------- | -------------------------------- | --------------------------------------------------------------- |
-| Next.js frontend      | Local Node.js development server | Deploy to Vercel or another Node.js-compatible hosting platform |
-| Express API           | Local Node.js process            | Deploy as a secured application service                         |
-| Ingestion worker      | Separate local Node.js process   | Deploy as a persistent background worker                        |
-| PostgreSQL + pgvector | Docker Compose                   | Managed PostgreSQL with pgvector support                        |
-| Redis 7               | Docker Compose                   | Managed Redis                                                   |
-| PDF storage           | Local filesystem                 | Private object storage with access controls                     |
-| Gemini services       | Google Gemini API                | External provider integration using server-side credentials     |
+| Component                      | Current deployment choice        | Production consideration                                    |
+| ------------------------------ | -------------------------------- | ----------------------------------------------------------- |
+| Next.js frontend               | Local Node.js development server | Vercel                                                      |
+| Express API + Ingestion worker | Local Node.js process            | Render                                                      |
+| PostgreSQL + pgvector          | Docker Compose                   | Neon                                                        |
+| Redis 7                        | Docker Compose                   | Upstash                                                     |
+| PDF storage                    | Local filesystem                 | Local filesystem                                            |
+| Gemini services                | Google Gemini API                | External provider integration using server-side credentials |
 
 ### Local infrastructure
 
