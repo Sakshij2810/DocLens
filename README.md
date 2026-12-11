@@ -311,13 +311,19 @@ AI tools were used as development assistants. The application, architecture, ret
 Development instructions are maintained in:
 
 - `AI_SETUP.md` — project architecture and engineering constraints.
-- `DEMO VIDEO LINK` — [coming soon...]
+- `DEMO VIDEO LINK` — https://drive.google.com/file/d/1BawGH1BQV5IESXPd2VAdk1kRMzJXyIbl/view?usp=sharing
 
 One important engineering principle enforced during development was that AI-generated answers and citations must be checked against retrieved evidence rather than trusted automatically.
 
 The final submission should include a concrete example of an AI-generated implementation mistake, how it was identified, and the correction made.
 
-## 11. Running and reviewing the submission
+## 11. Resources and Live Links
+
+- `Frontend` — https://doclens-phi.vercel.app/?utm_source=chatgpt.com
+- `Backend` — https://doclens-backend-t3r6.onrender.com/health?utm_source=chatgpt.com
+- `Complete Pipeline Architecture` — https://app.notion.com/p/DocLens-Complete-Pipeline-Architecture-433c8fb061c480a5871bdc0b059bd64a?source=copy_link
+
+## 12. Running and reviewing the submission
 
 Repository:
 
