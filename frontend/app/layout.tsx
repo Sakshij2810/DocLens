@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { DM_Mono, Inter } from "next/font/google";
 import "./globals.css";
+import { BackendWakeupGate } from "../features/system/components/backend-wakeup-gate";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -28,7 +29,7 @@ export default function RootLayout({
       <body
         className={`${inter.className} ${dmMono.variable} m-0 min-h-screen bg-white text-neutral-950 antialiased`}
       >
-        {children}
+        <BackendWakeupGate>{children}</BackendWakeupGate>
       </body>
     </html>
   );
