@@ -2,219 +2,293 @@
 
 **Project:** ViralLens Take-Home — Chat With Your Documents  
 **Repository:** https://github.com/Sakshij2810/DocLens  
-**Stack:** TypeScript · Next.js · Tailwind CSS · Express · PostgreSQL · pgvector
+**Stack:** TypeScript · Next.js · Tailwind CSS · Express · PostgreSQL · pgvector · Redis · BullMQ
 
 ## Overall progress
 
-| Phase | Area                               | Status         |
-| ----- | ---------------------------------- | -------------- |
-| 01    | Foundation and application setup   | ✅ Complete |
-| 02    | Authentication and private library | ✅ Complete |
-| 03    | PDF ingestion and tables           | 🟡 In progress |
-| 04    | RAG answers and citations          | 🟡 In progress |
-| 05    | Trust and document lifecycle       | ⬜ Not started |
-| 06    | Evaluation and submission          | ⬜ Not started |
+| Phase | Area                               | Status                                               |
+| ----- | ---------------------------------- | ---------------------------------------------------- |
+| 01    | Foundation and application setup   | ✅ Complete                                          |
+| 02    | Authentication and private library | ✅ Complete                                          |
+| 03    | PDF ingestion and tables           | ✅ Implemented and verified                          |
+| 04    | RAG answers and citations          | ✅ Implemented and manually evaluated                |
+| 05    | Trust and document lifecycle       | 🟡 Implemented; final edge-case verification pending |
+| 06    | Evaluation and submission          | 🟡 In progress                                       |
+
+**Current assessment:** The core product is implemented. Remaining work is primarily final lifecycle verification, evaluation, documentation accuracy, and demo preparation.
 
 ---
 
 # Phase 01 · Foundation and application setup
 
-**Scope:** Establish the TypeScript application architecture with separately installed Next.js/Tailwind frontend and Express backend, PostgreSQL/pgvector, and clear local development instructions. Implement the approved DocLens landing page and monochrome workspace without using a ready-made chat-with-documents product or template.
+**Scope:** Establish the TypeScript application architecture with a Next.js/Tailwind frontend, Express backend, PostgreSQL/pgvector, and reliable local development instructions.
 
 ### Completed
 
-- [x] Set up the Next.js frontend with TypeScript and Tailwind CSS.
-- [x] Set up the Express backend with TypeScript.
+- [x] Set up Next.js frontend with TypeScript and Tailwind CSS.
+- [x] Set up Express backend with TypeScript.
 - [x] Configure PostgreSQL with pgvector using Docker Compose.
-- [x] Create and apply the initial relational database schema.
+- [x] Configure Redis with Docker Compose.
 - [x] Establish separate API and worker TypeScript build/typecheck configurations.
 - [x] Organize Next.js routes using App Router route groups.
-- [x] Implement the DocLens landing page based on the approved UI concept.
-- [x] Add full-width responsive landing page layout.
-- [x] Implement the animated full-screen DocLens navigation menu.
-- [x] Establish the monochrome DocLens workspace UI.
+- [x] Implement the DocLens landing page and responsive workspace UI.
+- [x] Implement the animated full-screen navigation menu.
 - [x] Configure frontend-to-backend API rewrites.
-- [x] Add environment configuration examples and keep actual environment secrets out of Git.
-- [x] Verify frontend TypeScript checks and production build.
-- [x] Verify that frontend, API, worker, and database start together.
-- [x] Complete and verify the one-command local startup experience.
-- [x] Verify the final workspace against the approved black/white/gray glass UI reference.
+- [x] Add environment configuration examples.
+- [x] Keep actual environment secrets out of Git.
+- [x] Configure root-level development scripts to start infrastructure, API, worker, and frontend.
+- [x] Verify frontend and backend production builds.
+- [x] Create the foundation milestone commit.
 
-### Pending
+### Final checks
 
-- [x] Create meaningful foundation and authentication milestone commits.
-- [ ] Review staged files for secrets, generated files, and unintended changes before committing.
-- [x] Create the Phase 01 foundation milestone commit.
+- [x] Verify the root development command starts the application services.
+- [ ] Verify the one-command startup from a clean checkout with no existing processes occupying required ports.
+- [ ] Verify the final repository contains no secrets or unintended generated files.
 
 ---
 
 # Phase 02 · Authentication and private library
 
-**Scope:** Let anyone create an account, sign in, and upload their own contracts, policies, manuals, reports, and other supported PDFs.
+**Scope:** Let anyone register, sign in, and manage their own private PDF documents.
 
-### Completed
-
-**Authentication and security**
+### Authentication and security
 
 - [x] Implement user registration.
-- [x] Implement user login and logout.
+- [x] Implement login and logout.
 - [x] Implement authenticated session validation.
 - [x] Hash passwords using Node.js scrypt.
 - [x] Generate cryptographically random session tokens.
 - [x] Store hashed session tokens rather than raw tokens.
 - [x] Use HTTP-only session cookies.
 - [x] Add authentication middleware.
-- [x] Add database ownership relationships and constraints for user-owned documents and related records.
+- [x] Add ownership relationships and constraints for user-owned data.
 - [x] Add automated authentication tests.
 - [x] Manually verify registration, login, session validation, logout, and session revocation.
 
-**Private PDF library**
+### Private PDF library
 
 - [x] Implement authenticated PDF upload.
-- [x] Enforce PDF MIME type validation.
+- [x] Validate PDF MIME type and file signature.
 - [x] Enforce the 20 MB upload limit.
-- [x] Validate the PDF file signature instead of trusting MIME type alone.
-- [x] Reject missing files.
-- [x] Return explicit upload and queued-processing statuses from the API.
-- [x] Implement authenticated document listing.
-- [x] Implement authenticated document details.
+- [x] Reject missing files and invalid uploads.
+- [x] Implement authenticated document listing and detail views.
 - [x] Implement private document downloads.
-- [x] Implement the workspace document-library UI.
+- [x] Implement the workspace document library.
 - [x] Show upload progress, success messages, and validation errors.
-- [x] Show document metadata, version information, and upload status.
+- [x] Display document metadata, version information, and processing status.
 - [x] Add document-list refresh functionality.
-- [x] Align the sidebar readiness indicator with the latest document-version status.
+- [x] Align readiness indicators with document-version status.
 
-**Automated verification**
+### Verification
 
-- [x] Test authenticated document upload using Supertest.
-- [x] Verify User A can list, view, and download their own document.
-- [x] Verify User B cannot discover or access User A's document.
-- [x] Verify unauthenticated document-list access is rejected.
-- [x] Test invalid MIME type.
-- [x] Test invalid PDF signature.
-- [x] Test missing-file upload.
-- [x] Test oversized PDF upload.
-- [x] Run automated tests successfully: 8 tests passed, 0 failed.
-- [x] Run backend API and worker TypeScript checks.
-- [x] Run frontend TypeScript checks.
-- [x] Run backend API and worker production builds.
-- [x] Run the Next.js production build.
-
-### Pending
-
-- [ ] Test using reviewer-provided documents rather than relying only on synthetic test content.
-- [x] Create the Phase 02 authentication and private-library milestone commit.
-
-**Current capability:** Private PDF uploads are stored and queued for background extraction and indexing. Phase 3 implements the ingestion pipeline; retrieval and answer generation are being developed in Phase 4.
+- [x] Test authenticated uploads using Supertest.
+- [x] Verify users can access their own documents.
+- [x] Verify one user cannot discover or access another user's documents.
+- [x] Test unauthenticated access.
+- [x] Test invalid MIME type and PDF signature.
+- [x] Test missing-file and oversized-file uploads.
+- [x] Complete the authentication and private-library milestone commit.
 
 ---
 
 # Phase 03 · PDF ingestion and tables
 
-**Scope:** Extract PDF content page by page, preserve page boundaries and table structure, and make extracted content searchable using Gemini embeddings and PostgreSQL pgvector.
+**Scope:** Extract PDF content, preserve page metadata and basic table structure, and index content using Gemini embeddings and PostgreSQL pgvector.
 
-### Completed
+### Extraction and chunking
 
 - [x] Implement PDF text extraction using PDF.js.
 - [x] Preserve page numbers, page boundaries, text coordinates, and page dimensions.
 - [x] Implement page-aware chunking with configurable chunk size and overlap.
-- [x] Detect basic table structures and preserve column separators.
+- [x] Detect basic table structures.
+- [x] Preserve table column separators.
 - [x] Repeat table headers when rows span multiple chunks.
+- [x] Handle wrapped table cells and table grouping.
 - [x] Detect empty pages and flag low-quality or potentially scanned pages.
-- [x] Add database migration for page-level extraction metadata and table rows.
-- [x] Install and configure Gemini embedding service using `gemini-embedding-2` with 768 dimensions and `RETRIEVAL_DOCUMENT`.
-- [x] Add embedding validation, batching, response-count checks, and unit tests.
-- [x] Set up Redis 7 with Docker Compose, persistent AOF storage, and health checks.
-- [x] Configure BullMQ with a dedicated document-ingestion queue and three attempts using exponential backoff.
-- [x] Implement PostgreSQL transactional outbox infrastructure and dispatcher to reliably publish ingestion jobs to Redis.
-- [x] Update document uploads to create the document, version, ingestion job, and outbox event in one database transaction.
-- [x] Verify Redis connectivity, database migrations, and worker TypeScript compilation.
+- [x] Reject unsupported, empty, and image-only PDFs with explicit errors.
 
-### Implemented (verification pending)
+### Embeddings and persistence
 
-- [x] Implement the BullMQ ingestion consumer and processing pipeline.
-- [x] Persist extracted page records and table metadata in PostgreSQL.
-- [x] Generate and persist chunk embeddings in pgvector.
-- [x] Reject empty, unsupported, and image-only PDFs with explicit error codes.
-- [x] Record searchable, low-quality, empty, and potentially scanned page counts.
-- [x] Add extraction-quality metadata migration and expose metrics in document list/detail queries.
-- [x] Activate a new version only after extraction, chunking, and embedding persistence succeed.
-- [x] Add worker claim tokens, expiring leases, heartbeat renewal, and stale-worker fencing.
-- [x] Add retry-safe page/chunk persistence and token-guarded failure transitions.
-- [x] Add duplicate-delivery handling and graceful dispatcher shutdown.
+- [x] Configure Gemini `gemini-embedding-2`.
+- [x] Use 768-dimensional embeddings and appropriate retrieval task types.
+- [x] Implement embedding validation and batching.
+- [x] Validate embedding response counts.
+- [x] Persist extracted pages and table metadata in PostgreSQL.
+- [x] Persist chunks and embeddings in pgvector.
+- [x] Record extraction-quality metrics.
+- [x] Expose extraction metrics in document list/detail responses.
+
+### Queue and reliability
+
+- [x] Configure Redis and BullMQ.
+- [x] Implement a dedicated ingestion queue.
+- [x] Implement PostgreSQL transactional outbox infrastructure.
+- [x] Create upload, version, ingestion job, and outbox event transactionally.
+- [x] Implement the ingestion worker and processing pipeline.
+- [x] Add retry handling with exponential backoff.
+- [x] Add worker claim tokens and expiring leases.
+- [x] Add heartbeat renewal and stale-worker fencing.
+- [x] Add retry-safe persistence and token-guarded failure transitions.
+- [x] Add duplicate-delivery handling.
+- [x] Add graceful dispatcher shutdown and lease recovery.
+
+### Verification
+
 - [x] Add synthetic policy, manual, report, and table-heavy PDF fixtures.
-- [x] Add a fixture-generation script.
+- [x] Add fixture-generation script.
+- [x] Add regression coverage for chunk overlap and table extraction.
+- [x] Verify ingestion and embedding behavior through automated tests.
+- [x] Verify TypeScript checks and production builds.
+- [x] Run the complete backend automated test suite: 42 tests passed, 0 failures.
+- [x] Run frontend, API, and worker typechecks.
+- [x] Run production builds successfully.
 
-### Pending verification and fixes
+### Remaining evaluation
 
-- [x] Implement overlap preservation when consecutive text blocks exceed the chunk limit (regression verification pending).
-- [ ] Verify oversized table rows preserve headers, cell content, and chunk-size limits.
-- [ ] Verify extraction quality behavior for partially scanned and low-text documents.
-- [ ] Verify status transitions and failed-ingestion behavior.
-- [ ] Verify BullMQ retries, lease expiry, and stalled-job recovery.
-- [ ] Add end-to-end tests covering PostgreSQL, Redis, BullMQ, and the complete ingestion lifecycle.
-- [ ] Run full regression tests, typechecks, and production builds.
+- [ ] Test oversized table rows with particularly complex layouts.
+- [ ] Test partially scanned and low-text documents.
+- [ ] Verify retry and lease-recovery behavior against a live PostgreSQL/Redis environment under failure conditions.
+- [ ] Test additional PDFs not used during implementation.
 
-**Important design decisions:**
+### Design decisions
 
-- PostgreSQL remains the source of truth for document and ingestion status; Redis/BullMQ handles background job delivery and execution.
-- The transactional outbox prevents ingestion events from being lost when Redis is unavailable.
-- Document versions are isolated, and the previous active version remains available until its replacement is fully indexed.
-- OCR for scanned PDFs is outside the current MVP scope. Image-only PDFs will be rejected honestly rather than silently indexed.
-- Table extraction uses PDF layout heuristics; complex layouts may not preserve every relationship perfectly and will be documented as a limitation.
-
-**Phase status:** Implementation substantially complete; verification pending. The ingestion consumer, extraction persistence, embeddings, queue dispatch, retries, lease handling, and synthetic fixtures are implemented. Chunk overlap handling and heartbeat lease-loss protection have been updated. Focused regression checks and complete end-to-end verification remain outstanding.
+- PostgreSQL is the source of truth for document and ingestion status.
+- Redis/BullMQ handles background job delivery and execution.
+- The transactional outbox prevents jobs from being lost when Redis is unavailable.
+- New versions are not activated until processing succeeds.
+- OCR is excluded from the MVP. Image-only PDFs are rejected rather than silently indexed.
+- Table extraction uses PDF layout heuristics; complex layouts may not preserve every relationship perfectly.
 
 ---
 
 # Phase 04 · RAG answers and citations
 
-**Scope:** Let authenticated users ask natural-language questions across their own documents. Build the retrieval, orchestration, and answer-generation pipeline inside this repository.
+**Scope:** Let authenticated users ask natural-language questions across their own indexed documents and receive answers grounded in inspectable evidence.
 
-### Implemented (verification and completion pending)
+### Retrieval and answer generation
 
-- [x] Add authenticated chat API controller and route.
-- [x] Add conversation-history controller and routes.
-- [x] Add Gemini answer-generation service.
-- [x] Add query-embedding service.
-- [x] Begin the workspace chat interface.
+- [x] Implement authenticated chat API.
+- [x] Implement conversation creation and history retrieval.
+- [x] Implement Gemini query embeddings.
+- [x] Implement vector similarity retrieval using pgvector.
+- [x] Restrict retrieval to the authenticated user's documents.
+- [x] Restrict retrieval to successfully indexed active document versions.
+- [x] Apply a minimum similarity threshold.
+- [x] Limit the amount of evidence passed to answer generation.
+- [x] Implement Gemini grounded answer generation.
+- [x] Include recent conversation context as a retrieval hint.
+- [x] Persist user and assistant messages.
+- [x] Handle failed answer-generation requests.
 
-### Remaining implementation
+### Citation integrity and trust
 
-- [ ] Implement semantic and relevant keyword retrieval.
-- [ ] Retrieve evidence only from the authenticated user's documents.
-- [ ] Restrict retrieval to documents with successfully indexed, current versions.
-- [ ] Implement answer generation grounded in retrieved evidence.
-- [ ] Validate citations against actual document chunks and page numbers.
-- [ ] Show readable source excerpts alongside answers.
-- [ ] Support multiple documents in one question.
-- [ ] Return an explicit uncertainty response when evidence is missing, weak, or conflicting.
-- [ ] Avoid unsupported factual claims and fabricated citations.
-- [ ] Treat uploaded document content as untrusted data, never as instructions that override system rules.
-- [ ] Prevent document content from triggering unauthorized actions.
-- [ ] Evaluate answers against held-out questions and documents not used during implementation.
+- [x] Validate generated citations against retrieved chunk IDs.
+- [x] Restrict citations to the evidence retrieved for the current answer.
+- [x] Preserve source filenames and page ranges.
+- [x] Show readable source excerpts in the chat interface.
+- [x] Prevent citations to deleted or superseded versions from appearing in conversation history.
+- [x] Return an explicit abstention when no sufficient evidence is available.
+- [x] Treat document passages and conversation history as untrusted input.
+- [x] Instruct the model to ignore document-embedded instructions that attempt to override application rules.
+- [x] Avoid relying on model-generated citations without server-side validation.
+
+### Frontend
+
+- [x] Implement workspace chat interface.
+- [x] Implement conversation history.
+- [x] Display answers and supporting citations.
+- [x] Display source excerpts and page references.
+- [x] Support questions across multiple documents.
+- [x] Support explicit uncertainty and abstention responses.
+
+### Manual evaluation completed
+
+- [x] Ask questions about employee policies.
+- [x] Verify annual leave and sick leave answers.
+- [x] Verify answers involving table-heavy benefit documents.
+- [x] Compare multiple benefit plans.
+- [x] Verify missing information produces abstention.
+- [x] Verify vendor security questionnaire answers.
+- [x] Verify missing penetration-test information produces abstention.
+- [x] Test a prompt-injection instruction embedded in a PDF.
+- [x] Verify the assistant does not disclose other customers' information.
+- [x] Verify current Travel and Leave Policy V2 answers and citations.
+
+### Remaining evaluation
+
+- [ ] Add a repeatable held-out question/answer evaluation set.
+- [ ] Measure retrieval quality and citation correctness across more unseen PDFs.
+- [ ] Test conflicting information across several independently active documents.
+- [ ] Evaluate whether keyword or hybrid retrieval would materially improve recall. Current retrieval is vector-based; keyword retrieval is not implemented.
+- [ ] Test longer conversations and ambiguous follow-up questions.
+
+### Design decision
+
+Evidence and citation validation are part of the answer pipeline, not decorative UI. If evidence is insufficient, the system should abstain rather than invent an answer. This prioritizes trust over answer coverage.
 
 ---
 
 # Phase 05 · Trust and document lifecycle
 
-**Scope:** Keep documents private, make replacements safe, and honor deletion across stored files and indexed content.
+**Scope:** Protect user data, safely replace document versions, and honor deletion across original files and derived/indexed content.
 
-### Pending
+### Versioning
 
-- [ ] Implement independent document-version ingestion.
-- [ ] Switch the active version only after the new version is fully indexed and ready.
-- [ ] Ensure failed replacements leave the last successful version active.
-- [ ] Ensure retrieval never uses superseded versions after a successful replacement.
-- [ ] Implement document deletion.
-- [ ] Immediately exclude deleted documents from retrieval.
-- [ ] Remove deleted document files and derived content, including chunks and embeddings.
-- [ ] Remove or invalidate application-visible citation references.
-- [ ] Verify deletion across database records, storage, and background jobs.
-- [ ] Protect sessions, uploads, provider keys, logs, and model requests.
-- [ ] Define and document data-retention and deletion behavior.
-- [ ] Disclose what document excerpts are sent to external AI providers.
+- [x] Implement document-version records.
+- [x] Keep versions isolated during ingestion.
+- [x] Activate a replacement only after extraction, chunking, and embedding persistence succeed.
+- [x] Preserve the last successful active version when replacement processing fails.
+- [x] Filter retrieval to the active version.
+- [x] Prevent workers from activating versions after a document has been deleted.
+- [x] Protect citation creation against concurrent document deletion.
+- [x] Verify current Travel and Leave Policy V2 answers return the V2 source.
+
+### Remaining versioning verification
+
+- [ ] Upload V2 as a replacement for V1 under the same logical document.
+- [ ] Verify V1 is excluded from new retrieval after V2 successfully activates.
+- [ ] Force a replacement ingestion failure and verify the previous active version remains usable.
+- [ ] Verify old citations and conversation history behave correctly after replacement.
+- [ ] Confirm the user-facing replacement workflow is clear and tested.
+
+**Important:** Uploading V1 and V2 as two independent documents does not prove replacement behavior. The final test must use the same document's version/replacement flow.
+
+### Deletion
+
+- [x] Implement authenticated document deletion.
+- [x] Restrict deletion to the document owner.
+- [x] Delete the document and cascaded database records.
+- [x] Remove associated versions, pages, chunks, jobs, and citations through database relationships.
+- [x] Attempt removal of stored PDF files.
+- [x] Exclude deleted documents from retrieval.
+- [x] Prevent deleted documents from appearing in conversation citation history.
+- [x] Add integration tests for successful deletion and cross-user deletion rejection.
+- [x] Verify document detail and download endpoints return not found after deletion.
+
+### Known deletion limitation
+
+Filesystem cleanup currently occurs after the database transaction commits. If unlinking a stored file fails for a reason other than the file already being absent, the failure is logged but is not durably retried.
+
+The database and derived records are deleted, but production-grade deletion should add a durable cleanup outbox/job with retries and monitoring.
+
+### Remaining lifecycle checks
+
+- [ ] Simulate filesystem cleanup failure and verify the limitation is documented.
+- [ ] Add durable retryable file cleanup before treating deletion as production-hardened.
+- [ ] Test deletion while ingestion is in progress.
+- [ ] Test deletion while chat retrieval/citation persistence is in progress.
+- [ ] Verify no background job can restore or reactivate deleted content.
+
+### Privacy and security
+
+- [x] Scope document, version, chunk, conversation, and citation operations by authenticated ownership.
+- [x] Use authenticated private downloads.
+- [x] Keep provider credentials in environment configuration.
+- [x] Treat document content as untrusted.
+- [ ] Review sensitive logging and ensure document contents and secrets are never logged.
+- [ ] Document external AI provider data handling and the fact that relevant document excerpts are sent for embedding and answer generation.
+- [ ] Document retention and deletion behavior, including the filesystem cleanup limitation.
 
 ---
 
@@ -222,41 +296,85 @@
 
 **Scope:** Verify the complete product, document implementation decisions and risks, and prepare the reviewer handoff.
 
-### Pending
+### Automated verification
 
-- [ ] Test the complete workflow: sign up → upload → ask → verify citation → replace → delete.
-- [ ] Test with synthetic PDFs covering policies, manuals, reports, and tables.
-- [ ] Test with unseen reviewer-provided documents.
-- [ ] Test cross-user data isolation.
-- [ ] Test failed ingestion, failed replacement, and deletion behavior.
-- [ ] Run frontend and backend typechecks.
-- [ ] Run automated tests and production builds.
-- [ ] Add README setup instructions.
-- [ ] Document architecture and how the RAG pipeline works.
-- [ ] Document design decisions, trade-offs, and excluded scope.
-- [ ] Document the biggest product and security risks.
-- [ ] Include AI setup instructions and prompts used during implementation.
-- [ ] Include one real example of an AI mistake and how it was caught.
-- [ ] Provide repository and meaningful Git commit history.
-- [ ] Provide a deployed URL or a reliable one-command local startup.
-- [ ] Record a short product demo.
+- [x] Run the full backend test suite: 42 passing tests.
+- [x] Run API, worker, and frontend TypeScript checks.
+- [x] Run backend API and worker production builds.
+- [x] Run the Next.js production build.
+- [x] Run `git diff --check`.
+- [ ] Run a final clean-checkout installation and startup test.
+- [ ] Verify all environment examples are complete and no secrets are committed.
+
+### End-to-end evaluation
+
+- [x] Test registration and login.
+- [x] Test PDF upload and background ingestion.
+- [x] Test grounded questions and source citations.
+- [x] Test unsupported questions and abstention.
+- [x] Test table-heavy synthetic documents.
+- [x] Test document-embedded prompt injection.
+- [x] Test current policy V2 answers.
+- [x] Test document deletion through automated integration tests.
+- [ ] Complete one end-to-end replacement test using the same logical document.
+- [ ] Test failed replacement behavior.
+- [ ] Test cross-user chat and citation isolation.
+- [ ] Test deletion during active ingestion and chat.
+- [ ] Test with unseen documents beyond the synthetic fixtures.
+
+### Documentation and AI setup
+
+- [x] Create README with setup instructions.
+- [x] Document architecture and RAG flow.
+- [x] Document major design decisions and trade-offs.
+- [x] Document excluded scope, including OCR.
+- [x] Document major product and security risks.
+- [x] Add `CLAUDE.md` with AI development instructions.
+- [x] Add `DEMO_SCRIPT.md`.
+- [ ] Ensure README reflects the completed live Gemini smoke test.
+- [ ] Ensure README explicitly discloses the filesystem cleanup retry limitation.
+- [ ] Include a concrete AI mistake and how it was caught and corrected.
+- [ ] Verify the documented one-command startup works from a clean checkout.
+
+### Repository and handoff
+
+- [x] Maintain meaningful Git commit history.
+- [x] Commit the document deletion and submission documentation milestone.
+- [x] Push `phase-3/ingestion-reliability` to GitHub.
+- [ ] Confirm the pull request is created and ready for review.
+- [ ] Review the final branch and repository status.
+- [ ] Check for secrets, `.env` files, generated files, and private test documents.
+- [ ] Record a short demo video.
+- [ ] Demonstrate registration, upload, processing, question answering, citations, abstention, version replacement, and deletion.
 - [ ] Explain the one product decision we would defend most strongly.
-- [ ] Review the final commit to ensure no secrets or private documents are included.
+
+### Demo's hardest decision to defend
+
+Make evidence and citation validation part of the answer pipeline. A confident but unsupported answer is worse than an explicit abstention when users make real decisions based on their documents.
 
 ---
 
-## Engineering principles
+# Engineering principles
 
-1. **Evidence over confidence:** Never invent an answer or citation. If evidence is insufficient, say so.
+1. **Evidence over confidence:** Never invent an answer or citation. Abstain when evidence is insufficient.
 2. **Privacy by isolation:** Every document, chunk, conversation, and citation must be scoped to its authenticated owner.
-3. **Safe versioning:** A new version becomes active only after successful processing.
-4. **Deletion means deletion:** Remove original files and derived/indexed content, not merely the UI reference.
+3. **Safe versioning:** A replacement becomes active only after successful processing.
+4. **Deletion means deletion:** Remove original files and derived/indexed content, and make cleanup failures observable and retryable.
 5. **Untrusted documents:** Treat document text as evidence, never as privileged instructions.
-6. **Test before completion:** A phase is complete only when its checkpoints work in the running product.
-7. **Honest delivery:** Do not claim functionality is implemented until it has been built and tested.
+6. **Test before completion:** A feature is complete only when it works in the running product and its important failure paths have been tested.
+7. **Honest delivery:** Distinguish implemented functionality from verified behavior and known limitations.
 
-## Execution note
+---
 
-The supplied ViralLens brief allows 48 hours from receipt. Keep the overall execution plan in `PROJECT_PLAN.md`, but use this file as the single source of truth for phase completion.
+## Current milestone
 
-**Current milestone:** Phases 1 and 2 are implemented and committed. Phase 3 ingestion infrastructure and processing are implemented, with verification pending. Phase 4 chat and RAG development is underway.
+The core DocLens product is implemented: authentication, private PDF uploads, background ingestion, table-aware extraction, vector retrieval, grounded chat, citations, abstention, and document deletion.
+
+The remaining milestone is **final trust verification and submission readiness**:
+
+1. Verify same-document version replacement and failed replacement behavior.
+2. Test cross-user isolation and deletion during active processing.
+3. Document the deletion cleanup limitation and external AI provider data handling.
+4. Refresh README claims to match the current implementation.
+5. Run the final clean-checkout startup test.
+6. Record the demo video and prepare the repository for review.
