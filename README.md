@@ -32,14 +32,13 @@ The core product is designed around one principle: **an unsupported answer is wo
 
 The current submission is configured for local development using Docker Compose for infrastructure and Node.js processes for the application services. A public production deployment has not been configured or claimed.
 
-| Component                      | Current deployment choice        | Production consideration                                    |
-| ------------------------------ | -------------------------------- | ----------------------------------------------------------- |
-| Next.js frontend               | Local Node.js development server | Vercel                                                      |
-| Express API + Ingestion worker | Local Node.js process            | Render                                                      |
-| PostgreSQL + pgvector          | Docker Compose                   | Neon                                                        |
-| Redis 7                        | Docker Compose                   | Upstash                                                     |
-| PDF storage                    | Local filesystem                 | Local filesystem                                            |
-| Gemini services                | Google Gemini API                | External provider integration using server-side credentials |
+| Component                      | Current deployment choice        | Production consideration |
+| ------------------------------ | -------------------------------- | ------------------------ |
+| Next.js frontend               | Local Node.js development server | Vercel                   |
+| Express API + Ingestion worker | Local Node.js process            | Render                   |
+| PostgreSQL + pgvector          | Docker Compose                   | Neon                     |
+| Redis 7                        | Docker Compose                   | Upstash                  |
+| PDF storage                    | Local filesystem                 | Local filesystem         |
 
 ### Local infrastructure
 
@@ -311,7 +310,7 @@ AI tools were used as development assistants. The application, architecture, ret
 
 Development instructions are maintained in:
 
-- `CHATGPT.md` — project architecture and engineering constraints.
+- `AI_SETUP.md` — project architecture and engineering constraints.
 - `DEMO VIDEO LINK` — [coming soon...]
 
 One important engineering principle enforced during development was that AI-generated answers and citations must be checked against retrieved evidence rather than trusted automatically.
