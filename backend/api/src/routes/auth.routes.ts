@@ -18,7 +18,7 @@ const authLimiter = rateLimit({
   standardHeaders: "draft-8",
   legacyHeaders: false,
   message: { error: "Too many authentication attempts. Try again later." },
-});
+}); // Authentication endpoints are more sensitive to brute-force attacks, so they need tighter restrictions than ordinary API endpoints. Both middleware layers must pass before the controller executes.
 
 router.post("/register", authLimiter, register);
 router.post("/login", authLimiter, login);
