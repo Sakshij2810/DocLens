@@ -1,3 +1,5 @@
+// backend/worker/src/db.ts ->	Configures the worker's PostgreSQL database connection.
+
 import "dotenv/config";
 import pg from "pg";
 import { z } from "zod";

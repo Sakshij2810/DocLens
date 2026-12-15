@@ -1,3 +1,5 @@
+// backend/api/src/controllers/auth.controller.ts	 -> Handles registration, login, logout and authentication-related requests.
+
 import type { Request, Response } from "express";
 import { z } from "zod";
 import { pool } from "../config/db.js";

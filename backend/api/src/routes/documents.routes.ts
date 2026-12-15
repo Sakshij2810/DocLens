@@ -1,3 +1,5 @@
+// backend/api/src/routes/documents.routes.ts ->	Defines document upload and management endpoints.
+
 import { Router } from "express";
 import {
   downloadDocument,

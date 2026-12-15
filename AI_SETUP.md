@@ -1,3 +1,5 @@
+<!-- Documents AI tools used, prompts, development workflow and an AI mistake you identified. -->
+
 # AI Setup – DocLens
 
 ## 1. AI tools used

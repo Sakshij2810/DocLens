@@ -1,3 +1,5 @@
+# Defines local services, such as PostgreSQL and Redis, for development.
+
 services:
   db:
     image: pgvector/pgvector:pg16

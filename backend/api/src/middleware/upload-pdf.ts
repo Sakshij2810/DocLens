@@ -1,3 +1,5 @@
+// backend/api/src/middleware/upload-pdf.ts	-> Handles and validates PDF uploads before they reach the document controller.
+
 import multer from "multer";
 import type { NextFunction, Request, Response } from "express";
 
@@ -38,7 +40,8 @@ export function receivePdf(
 
     if (error) {
       response.status(415).json({
-        error: error instanceof Error ? error.message : "Could not receive the PDF.",
+        error:
+          error instanceof Error ? error.message : "Could not receive the PDF.",
       });
       return;
     }

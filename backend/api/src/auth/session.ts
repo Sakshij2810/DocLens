@@ -1,3 +1,5 @@
+// backend/api/src/auth/session.ts -> Handles session creation, session validation and session-related operations.
+
 import { createHash, randomBytes } from "node:crypto";
 
 export const SESSION_COOKIE_NAME = "doclens_session";

@@ -1,3 +1,5 @@
+-- backend/migrations/003_ingestion_outbox.sql ->	Introduces the transactional outbox mechanism.
+
 CREATE TABLE ingestion_outbox (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     ingestion_job_id UUID NOT NULL UNIQUE

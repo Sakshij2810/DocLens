@@ -1,3 +1,5 @@
+// backend/api/src/middleware/auth.ts	-> Checks the user's session and protects private API endpoints.
+
 import type { NextFunction, Request, Response } from "express";
 import { pool } from "../config/db.js";
 import { hashSessionToken, SESSION_COOKIE_NAME } from "../auth/session.js";

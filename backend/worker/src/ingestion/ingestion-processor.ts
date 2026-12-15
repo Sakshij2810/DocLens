@@ -1,3 +1,5 @@
+// backend/worker/src/ingestion/ingestion-processor.ts ->	Coordinates the document-ingestion workflow, including extraction, chunking, embeddings and persistence.
+
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
@@ -10,9 +12,11 @@ import type { IngestionJobData } from "../queue/document-ingestion.queue.js";
 import type { GeminiEmbeddings } from "../embeddings/gemini-embeddings.js";
 import { failIngestionJob } from "../queue/retry-job.js";
 
-const config = z.object({
-  DOCUMENT_STORAGE_PATH: z.string().default("data/uploads"),
-}).parse(process.env);
+const config = z
+  .object({
+    DOCUMENT_STORAGE_PATH: z.string().default("data/uploads"),
+  })
+  .parse(process.env);
 
 interface IngestionRecord {
   job_id: string;
@@ -194,7 +198,10 @@ async function activateVersion(
     throw new Error("INGESTION_LEASE_LOST");
   }
 
-  const current = await client.query<{ active_version_id: string | null; active_version_number: number | null }>(
+  const current = await client.query<{
+    active_version_id: string | null;
+    active_version_number: number | null;
+  }>(
     `SELECT document.active_version_id,
        active.version_number AS active_version_number
      FROM documents AS document
@@ -303,32 +310,35 @@ export async function processIngestionJob(
 
   let leaseLost = false;
   const heartbeat = setInterval(() => {
-    void dependencies.pool.query(
-      `UPDATE ingestion_jobs
+    void dependencies.pool
+      .query(
+        `UPDATE ingestion_jobs
        SET locked_at = NOW(), updated_at = NOW()
        WHERE id = $1 AND user_id = $2
          AND status = 'processing' AND locked_by = $3`,
-      [record.job_id, record.user_id, record.worker_token],
-    ).then((result) => {
-      if (!result.rowCount) {
+        [record.job_id, record.user_id, record.worker_token],
+      )
+      .then((result) => {
+        if (!result.rowCount) {
+          leaseLost = true;
+        }
+      })
+      .catch((error) => {
         leaseLost = true;
-      }
-    }).catch((error) => {
-      leaseLost = true;
-      console.error("Ingestion lease renewal failed:", error);
-    });
+        console.error("Ingestion lease renewal failed:", error);
+      });
   }, 30_000);
   heartbeat.unref?.();
 
   try {
-    const storageRoot = path.resolve(process.cwd(), config.DOCUMENT_STORAGE_PATH);
+    const storageRoot = path.resolve(
+      process.cwd(),
+      config.DOCUMENT_STORAGE_PATH,
+    );
     const filePath = path.resolve(storageRoot, record.storage_key);
     const relativePath = path.relative(storageRoot, filePath);
 
-    if (
-      relativePath.startsWith("..") ||
-      path.isAbsolute(relativePath)
-    ) {
+    if (relativePath.startsWith("..") || path.isAbsolute(relativePath)) {
       throw new Error("DOCUMENT_STORAGE_KEY_INVALID");
     }
 
@@ -359,52 +369,50 @@ export async function processIngestionJob(
 
     if (leaseLost) throw new Error("INGESTION_LEASE_LOST");
 
-      const client = await dependencies.pool.connect();
+    const client = await dependencies.pool.connect();
 
-      try {
-        await client.query("BEGIN");
-        await persistExtraction(client, record, extraction, chunks, vectors);
-        await activateVersion(client, record);
-        await client.query("COMMIT");
-      } catch (error) {
-        await client.query("ROLLBACK").catch(() => undefined);
-        throw error;
-      } finally {
-        client.release();
-      }
+    try {
+      await client.query("BEGIN");
+      await persistExtraction(client, record, extraction, chunks, vectors);
+      await activateVersion(client, record);
+      await client.query("COMMIT");
     } catch (error) {
-      const errorCode =
-        error instanceof Error
-          ? error.message.slice(0, 120)
-          : "INGESTION_FAILED";
-
-      if (leaseLost || errorCode === "INGESTION_LEASE_LOST") {
-        throw error;
-      }
-
-      const permanentErrors = new Set([
-        "DOCUMENT_STORAGE_KEY_INVALID",
-        "PDF_SCANNED_NOT_SUPPORTED",
-        "PDF_NO_EXTRACTABLE_TEXT",
-        "PDF_NO_SEARCHABLE_CONTENT",
-        "CHUNK_EMBEDDING_MISMATCH",
-      ]);
-
-      await failIngestionJob(
-        dependencies.pool,
-        {
-          id: record.job_id,
-          document_version_id: record.document_version_id,
-          user_id: record.user_id,
-          document_id: record.document_id,
-        },
-        record.worker_token,
-        errorCode,
-        !permanentErrors.has(errorCode),
-      );
-
+      await client.query("ROLLBACK").catch(() => undefined);
       throw error;
     } finally {
-      clearInterval(heartbeat);
+      client.release();
     }
+  } catch (error) {
+    const errorCode =
+      error instanceof Error ? error.message.slice(0, 120) : "INGESTION_FAILED";
+
+    if (leaseLost || errorCode === "INGESTION_LEASE_LOST") {
+      throw error;
+    }
+
+    const permanentErrors = new Set([
+      "DOCUMENT_STORAGE_KEY_INVALID",
+      "PDF_SCANNED_NOT_SUPPORTED",
+      "PDF_NO_EXTRACTABLE_TEXT",
+      "PDF_NO_SEARCHABLE_CONTENT",
+      "CHUNK_EMBEDDING_MISMATCH",
+    ]);
+
+    await failIngestionJob(
+      dependencies.pool,
+      {
+        id: record.job_id,
+        document_version_id: record.document_version_id,
+        user_id: record.user_id,
+        document_id: record.document_id,
+      },
+      record.worker_token,
+      errorCode,
+      !permanentErrors.has(errorCode),
+    );
+
+    throw error;
+  } finally {
+    clearInterval(heartbeat);
   }
+}

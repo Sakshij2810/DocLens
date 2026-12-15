@@ -1,5 +1,7 @@
 "use client";
 
+// frontend/features/auth/components/auth-form.tsx ->	Reusable authentication form component used for login or registration.
+
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -74,7 +76,10 @@ export default function AuthForm({ mode }: AuthFormProps) {
         </p>
 
         <form onSubmit={handleSubmit} className="mt-8 grid gap-4">
-          <label htmlFor="email" className="text-xs font-medium uppercase tracking-wider text-neutral-300">
+          <label
+            htmlFor="email"
+            className="text-xs font-medium uppercase tracking-wider text-neutral-300"
+          >
             Email address
           </label>
           <input
@@ -89,7 +94,10 @@ export default function AuthForm({ mode }: AuthFormProps) {
             className="rounded-lg border border-white/20 bg-white/5 px-4 py-3 text-sm text-white outline-none transition placeholder:text-neutral-500 focus:border-white/70"
           />
 
-          <label htmlFor="password" className="text-xs font-medium uppercase tracking-wider text-neutral-300">
+          <label
+            htmlFor="password"
+            className="text-xs font-medium uppercase tracking-wider text-neutral-300"
+          >
             Password
           </label>
           <input
@@ -106,7 +114,10 @@ export default function AuthForm({ mode }: AuthFormProps) {
           />
 
           {error && (
-            <p role="alert" className="rounded-lg border border-red-400/30 bg-red-400/10 p-3 text-sm text-red-200">
+            <p
+              role="alert"
+              className="rounded-lg border border-red-400/30 bg-red-400/10 p-3 text-sm text-red-200"
+            >
               {error}
             </p>
           )}

@@ -1,3 +1,5 @@
+// backend/worker/src/queue/outbox-dispatcher.ts ->	Dispatches pending ingestion events from the PostgreSQL outbox to the Redis/BullMQ queue. The outbox dispatcher is particularly important because it helps prevent a situation where a database transaction succeeds but the corresponding queue job is never dispatched.
+
 import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { Pool } from "pg";

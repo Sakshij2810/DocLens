@@ -1,3 +1,5 @@
+// backend/worker/tests/ingestion-queue.integration.test.ts ->	Tests queue integration and ingestion job behaviour.
+
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { pool } from "../src/db.js";
@@ -262,8 +264,11 @@ test("database attempt limit is enforced across fresh delivery generations", asy
 
   assert.equal(
     await failIngestionJob(
-      pool, first, "attempt-worker-1",
-      "EMBEDDING_PROVIDER_TEMPORARY", true,
+      pool,
+      first,
+      "attempt-worker-1",
+      "EMBEDDING_PROVIDER_TEMPORARY",
+      true,
     ),
     "retrying",
   );
@@ -279,20 +284,23 @@ test("database attempt limit is enforced across fresh delivery generations", asy
 
   assert.equal(
     await failIngestionJob(
-      pool, second, "attempt-worker-2",
-      "EMBEDDING_PROVIDER_TEMPORARY", true,
+      pool,
+      second,
+      "attempt-worker-2",
+      "EMBEDDING_PROVIDER_TEMPORARY",
+      true,
     ),
     "failed",
   );
 
-  const stored = await pool.query<{status: string; attempts: number}>(
+  const stored = await pool.query<{ status: string; attempts: number }>(
     `SELECT status, attempts FROM ingestion_jobs WHERE id = $1`,
     [fixture.jobId],
   );
   assert.equal(stored.rows[0]!.status, "failed");
   assert.equal(stored.rows[0]!.attempts, 2);
 
-  const outbox = await pool.query<{delivery_generation: number}>(
+  const outbox = await pool.query<{ delivery_generation: number }>(
     `SELECT delivery_generation FROM ingestion_outbox
      WHERE ingestion_job_id = $1`,
     [fixture.jobId],
@@ -377,7 +385,6 @@ test("a worker that lost its lease cannot fail another worker's job", async () =
   assert.equal(outcome, "lease_lost");
 });
 
-
 test("expired processing lease is requeued and gets a new delivery generation", async () => {
   const fixture = await createFixture("recovery-requeue@example.test");
 
@@ -396,10 +403,9 @@ test("expired processing lease is requeued and gets a new delivery generation", 
     [fixture.versionId],
   );
 
-  await pool.query(
-    "UPDATE documents SET status = 'processing' WHERE id = $1",
-    [fixture.documentId],
-  );
+  await pool.query("UPDATE documents SET status = 'processing' WHERE id = $1", [
+    fixture.documentId,
+  ]);
 
   await pool.query(
     `UPDATE ingestion_outbox
@@ -533,10 +539,9 @@ test("expired exhausted lease fails without replacing the active version", async
   const document = await pool.query<{
     status: string;
     active_version_id: string;
-  }>(
-    "SELECT status, active_version_id FROM documents WHERE id = $1",
-    [fixture.documentId],
-  );
+  }>("SELECT status, active_version_id FROM documents WHERE id = $1", [
+    fixture.documentId,
+  ]);
 
   assert.equal(document.rows[0]!.status, "ready");
   assert.equal(document.rows[0]!.active_version_id, fixture.versionId);
@@ -572,10 +577,9 @@ test("recovery leaves a fresh processing lease untouched", async () => {
     [fixture.versionId],
   );
 
-  await pool.query(
-    "UPDATE documents SET status = 'processing' WHERE id = $1",
-    [fixture.documentId],
-  );
+  await pool.query("UPDATE documents SET status = 'processing' WHERE id = $1", [
+    fixture.documentId,
+  ]);
 
   await pool.query(
     `UPDATE ingestion_outbox
@@ -592,10 +596,9 @@ test("recovery leaves a fresh processing lease untouched", async () => {
     status: string;
     attempts: number;
     locked_by: string | null;
-  }>(
-    "SELECT status, attempts, locked_by FROM ingestion_jobs WHERE id = $1",
-    [fixture.jobId],
-  );
+  }>("SELECT status, attempts, locked_by FROM ingestion_jobs WHERE id = $1", [
+    fixture.jobId,
+  ]);
 
   assert.equal(job.rows[0]!.status, "processing");
   assert.equal(job.rows[0]!.attempts, 1);

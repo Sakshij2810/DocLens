@@ -1,3 +1,5 @@
+-- backend/migrations/002_pdf_ingestion.sql ->	Adds database structures required for PDF ingestion.
+
 CREATE TABLE document_pages (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     document_version_id UUID NOT NULL,

@@ -1,3 +1,5 @@
+// backend/api/src/app.ts -> Creates and configures the Express application. Typically registers middleware and API routes.
+
 import "dotenv/config";
 import cors from "cors";
 import cookieParser from "cookie-parser";

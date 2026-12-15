@@ -1,3 +1,5 @@
+// backend/worker/src/ingestion/pdf-extractor.ts ->	Extracts text and page information from uploaded PDF documents using PDF.js.
+
 import { getDocument, OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
 
 export type ExtractionQuality = "good" | "low" | "empty";
@@ -156,7 +158,6 @@ function joinLineItems(items: PositionedText[]): string {
   return result.replace(/[ \t]+/g, " ").trim();
 }
 
-
 function detectTableRows(
   lines: TextLine[],
   pageNumber: number,
@@ -205,24 +206,20 @@ function detectTableRows(
     if (cells.length === 0) continue;
 
     const isNearPreviousRow =
-      previousTableY !== null &&
-      Math.abs(previousTableY - line.y) <= 24;
+      previousTableY !== null && Math.abs(previousTableY - line.y) <= 24;
 
     let continuationColumn = -1;
 
     if (currentRow && isNearPreviousRow && columnAnchors.length >= 2) {
       const nearestColumn = cells[0]!.x;
-      const distances = columnAnchors.map(
-        (anchor) => Math.abs(anchor - nearestColumn),
+      const distances = columnAnchors.map((anchor) =>
+        Math.abs(anchor - nearestColumn),
       );
 
       const closestDistance = Math.min(...distances);
       const closestColumn = distances.indexOf(closestDistance);
 
-      if (
-        closestColumn > 0 &&
-        closestDistance <= 18
-      ) {
+      if (closestColumn > 0 && closestDistance <= 18) {
         continuationColumn = closestColumn;
       }
     }
@@ -231,8 +228,7 @@ function detectTableRows(
       for (const cell of cells) {
         const nearestIndex = columnAnchors.reduce(
           (best, anchor, anchorIndex) =>
-            Math.abs(anchor - cell.x) <
-            Math.abs(columnAnchors[best]! - cell.x)
+            Math.abs(anchor - cell.x) < Math.abs(columnAnchors[best]! - cell.x)
               ? anchorIndex
               : best,
           0,
@@ -241,8 +237,7 @@ function detectTableRows(
         const existing = currentRow.cells[nearestIndex];
 
         if (existing !== undefined) {
-          currentRow.cells[nearestIndex] =
-            `${existing} ${cell.text}`.trim();
+          currentRow.cells[nearestIndex] = `${existing} ${cell.text}`.trim();
         }
       }
 
@@ -362,7 +357,8 @@ export async function extractPdf(
       pages,
       totalCharacters,
       emptyPageCount: pages.filter((page) => page.quality === "empty").length,
-      lowQualityPageCount: pages.filter((page) => page.quality === "low").length,
+      lowQualityPageCount: pages.filter((page) => page.quality === "low")
+        .length,
       likelyScannedPageCount: pages.filter((page) => page.likelyScanned).length,
     };
   } finally {

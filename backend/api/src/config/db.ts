@@ -1,9 +1,12 @@
+// backend/api/src/config/db.ts	-> Configures the PostgreSQL database connection and connection pool.
 import pg from "pg";
 import { z } from "zod";
 
-const config = z.object({
-  DATABASE_URL: z.string().url(),
-}).parse(process.env);
+const config = z
+  .object({
+    DATABASE_URL: z.string().url(),
+  })
+  .parse(process.env);
 
 export const pool = new pg.Pool({
   connectionString: config.DATABASE_URL,

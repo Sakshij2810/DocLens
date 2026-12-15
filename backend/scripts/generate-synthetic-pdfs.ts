@@ -1,3 +1,5 @@
+// backend/scripts/generate-synthetic-pdfs.ts ->	Generates synthetic PDFs for testing document extraction and ingestion.
+
 import PDFDocument from "pdfkit";
 import { createWriteStream } from "node:fs";
 import path from "node:path";
@@ -18,9 +20,10 @@ async function generate(
 
   pdf.fontSize(20).font("Helvetica-Bold").text(title);
   pdf.moveDown();
-  pdf.fontSize(9).font("Helvetica").text(
-    `DocLens synthetic test document | ${filename}`,
-  );
+  pdf
+    .fontSize(9)
+    .font("Helvetica")
+    .text(`DocLens synthetic test document | ${filename}`);
   pdf.moveDown(2);
 
   for (const section of sections) {

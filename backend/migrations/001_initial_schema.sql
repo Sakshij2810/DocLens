@@ -1,3 +1,7 @@
+-- backend/migrations/001_initial_schema.sql ->	Creates the initial database schema.
+
+
+
 CREATE EXTENSION IF NOT EXISTS vector;
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 

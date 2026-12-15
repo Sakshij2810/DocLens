@@ -1,3 +1,5 @@
+// backend/worker/tests/pdf-extractor.test.ts ->	Tests PDF extraction functionality.
+
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import test from "node:test";
@@ -72,10 +74,7 @@ test("flags pages without extractable text as empty", async () => {
 });
 
 test("does not silently accept an empty PDF buffer", async () => {
-  await assert.rejects(
-    () => extractPdf(Buffer.alloc(0)),
-    /PDF_EMPTY_FILE/,
-  );
+  await assert.rejects(() => extractPdf(Buffer.alloc(0)), /PDF_EMPTY_FILE/);
 });
 
 test("identifies image-only pages as likely scanned when detectable", async () => {
@@ -119,9 +118,7 @@ test("reconstructs wrapped table cells and preserves source line indexes", async
   const result = await extractPdf(pdf);
   const rows = result.pages[0]?.tableRows ?? [];
 
-  const wrappedRow = rows.find(
-    (row) => row.cells[0] === "POL-001",
-  );
+  const wrappedRow = rows.find((row) => row.cells[0] === "POL-001");
 
   assert.ok(wrappedRow, "Expected POL-001 row");
   assert.match(
@@ -169,17 +166,11 @@ test("keeps separate tables on the same PDF page", async () => {
     "Separate tables must receive different group indexes",
   );
 
-  assert.ok(rows.some(
-    (row) => row.cells.includes("BENEFIT"),
-  ));
+  assert.ok(rows.some((row) => row.cells.includes("BENEFIT")));
 
-  assert.ok(rows.some(
-    (row) => row.cells.includes("TRAVEL"),
-  ));
+  assert.ok(rows.some((row) => row.cells.includes("TRAVEL")));
 
-  assert.ok(rows.some(
-    (row) => row.cells.includes("INR 40000"),
-  ));
+  assert.ok(rows.some((row) => row.cells.includes("INR 40000")));
 });
 
 test("does not absorb following paragraphs into the last table row", async () => {
@@ -204,16 +195,11 @@ test("does not absorb following paragraphs into the last table row", async () =>
 
   assert.ok(page);
 
-  const lastRow = page.tableRows.find(
-    (row) => row.cells[0] === "001",
-  );
+  const lastRow = page.tableRows.find((row) => row.cells[0] === "001");
 
   assert.ok(lastRow);
   assert.equal(lastRow.sourceLineIndexes.length, 1);
-  assert.doesNotMatch(
-    lastRow.cells.join(" "),
-    /Human Resources/,
-  );
+  assert.doesNotMatch(lastRow.cells.join(" "), /Human Resources/);
 
   assert.match(page.text, /Human Resources/);
 });

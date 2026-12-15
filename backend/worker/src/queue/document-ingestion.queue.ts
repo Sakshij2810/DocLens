@@ -1,3 +1,5 @@
+// backend/worker/src/queue/document-ingestion.queue.ts	-> Defines the document-ingestion queue and its configuration.
+
 import { Queue } from "bullmq";
 import Redis from "ioredis";
 import { z } from "zod";

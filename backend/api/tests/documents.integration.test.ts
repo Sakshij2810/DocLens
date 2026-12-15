@@ -1,3 +1,5 @@
+// backend/api/tests/documents.integration.test.ts ->	Tests document-related API integration workflows.
+
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { access, rm } from "node:fs/promises";
@@ -179,10 +181,9 @@ test("PDF upload is private to its owner and validates uploaded files", async ()
   // The original PDF and database records are gone.
   await assert.rejects(access(storedPdf));
 
-  const remaining = await pool.query(
-    "SELECT id FROM documents WHERE id = $1",
-    [documentId],
-  );
+  const remaining = await pool.query("SELECT id FROM documents WHERE id = $1", [
+    documentId,
+  ]);
   assert.equal(remaining.rows.length, 0);
 
   const remainingVersions = await pool.query(

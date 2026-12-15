@@ -1,6 +1,11 @@
+// backend/worker/src/queue/retry-job.ts ->	Contains retry-related job handling functionality.
+
 import type { Pool } from "pg";
 import type { IngestionJob } from "./ingestion-queue.js";
-type FailedJob = Pick<IngestionJob, "id" | "document_version_id" | "user_id" | "document_id">;
+type FailedJob = Pick<
+  IngestionJob,
+  "id" | "document_version_id" | "user_id" | "document_id"
+>;
 
 const BASE_BACKOFF_SECONDS = 5;
 const MAX_BACKOFF_SECONDS = 300;
@@ -39,13 +44,7 @@ export async function failIngestionJob(
          AND status = 'processing'
          AND locked_by = $2
        RETURNING attempts, max_attempts`,
-      [
-        job.id,
-        workerId,
-        errorCode,
-        retryable,
-        BASE_BACKOFF_SECONDS,
-      ],
+      [job.id, workerId, errorCode, retryable, BASE_BACKOFF_SECONDS],
     );
 
     const claimed = result.rows[0];
@@ -55,8 +54,7 @@ export async function failIngestionJob(
       return "lease_lost";
     }
 
-    const shouldRetry =
-      retryable && claimed.attempts < claimed.max_attempts;
+    const shouldRetry = retryable && claimed.attempts < claimed.max_attempts;
 
     await client.query(
       `UPDATE document_versions

@@ -1,3 +1,5 @@
+// backend/worker/src/embeddings/gemini-embeddings.ts ->	Communicates with Gemini to generate vector embeddings from extracted document text.
+
 import { GoogleGenAI } from "@google/genai";
 
 export const EMBEDDING_DIMENSIONS = 768;
@@ -6,9 +8,7 @@ const MAX_BATCH_SIZE = 32;
 export interface EmbeddingClient {
   embedContent(params: {
     model: string;
-    contents:
-      | string
-      | Array<{ parts: Array<{ text: string }> }>;
+    contents: string | Array<{ parts: Array<{ text: string }> }>;
     config: { outputDimensionality: number; taskType: string };
   }): Promise<{ embeddings?: Array<{ values?: number[] }> }>;
 }

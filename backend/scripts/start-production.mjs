@@ -1,3 +1,5 @@
+// backend/scripts/start-production.mjs ->	Handles production startup orchestration.
+
 import { spawn } from "node:child_process";
 
 const processes = [

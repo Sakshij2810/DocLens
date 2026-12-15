@@ -1,9 +1,12 @@
+// backend/api/src/controllers/conversations.controller.ts -> 	Handles conversation-related operations, such as retrieving or managing chat history.
+
 import type { Request, Response } from "express";
 import { pool } from "../config/db.js";
 
 export async function listConversations(request: Request, response: Response) {
   const userId = request.userId;
-  if (!userId) return response.status(401).json({ error: "Authentication required." });
+  if (!userId)
+    return response.status(401).json({ error: "Authentication required." });
 
   const result = await pool.query(
     `SELECT conversation.id, conversation.title, conversation.created_at,
@@ -24,7 +27,8 @@ export async function listConversations(request: Request, response: Response) {
 
 export async function getConversation(request: Request, response: Response) {
   const userId = request.userId;
-  if (!userId) return response.status(401).json({ error: "Authentication required." });
+  if (!userId)
+    return response.status(401).json({ error: "Authentication required." });
 
   const conversation = await pool.query(
     `SELECT id, title, created_at, updated_at

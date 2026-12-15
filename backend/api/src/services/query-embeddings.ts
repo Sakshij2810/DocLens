@@ -1,12 +1,14 @@
+// backend/api/src/services/query-embeddings.ts ->	Converts a user's question into an embedding for semantic document retrieval.
+
 import { GoogleGenAI } from "@google/genai";
 
 const apiKey = process.env.GEMINI_API_KEY;
 if (!apiKey) throw new Error("GEMINI_API_KEY_MISSING");
 
-const ai = new GoogleGenAI({ apiKey });
+const client = new GoogleGenAI({ apiKey });
 
 export async function embedQuery(text: string): Promise<number[]> {
-  const response = await ai.models.embedContent({
+  const response = await client.models.embedContent({
     model: process.env.GEMINI_EMBEDDING_MODEL ?? "gemini-embedding-2",
     contents: [text],
     config: {

@@ -1,3 +1,5 @@
+// backend/api/src/controllers/documents.controller.ts ->	Handles document operations such as uploading, listing, replacing and deleting documents.
+
 import type { Request, Response } from "express";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, writeFile, unlink } from "node:fs/promises";
@@ -290,7 +292,6 @@ export async function downloadDocument(request: Request, response: Response) {
       .json({ error: "Could not download this document." });
   }
 }
-
 
 export async function deleteDocument(request: Request, response: Response) {
   const userId = getUserId(request);

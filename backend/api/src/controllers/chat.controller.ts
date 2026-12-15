@@ -1,3 +1,5 @@
+// backend/api/src/controllers/chat.controller.ts	-> Handles user questions, document retrieval and answer generation workflows.
+
 import type { Request, Response } from "express";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -13,9 +15,7 @@ const bodySchema = z.object({
   conversationId: z.string().uuid().optional(),
 });
 
-const configuredThreshold = Number(
-  process.env.RAG_MIN_SIMILARITY ?? "0.35",
-);
+const configuredThreshold = Number(process.env.RAG_MIN_SIMILARITY ?? "0.35");
 
 const MIN_SIMILARITY =
   Number.isFinite(configuredThreshold) &&
@@ -79,12 +79,10 @@ export async function askQuestion(request: Request, response: Response) {
         [conversationId, userId],
       );
 
-      conversationHistory = historyResult.rows
-        .reverse()
-        .map((turn) => ({
-          role: turn.role,
-          content: turn.content.slice(0, 1800),
-        }));
+      conversationHistory = historyResult.rows.reverse().map((turn) => ({
+        role: turn.role,
+        content: turn.content.slice(0, 1800),
+      }));
     } else {
       await client.query(
         `INSERT INTO conversations (id, user_id, title)
@@ -110,11 +108,11 @@ export async function askQuestion(request: Request, response: Response) {
     // History helps resolve references such as "that clause".
     // It is a retrieval hint only; it is never used as answer evidence.
     const retrievalQuery = [
-      ...conversationHistory.map(
-        (turn) => `${turn.role}: ${turn.content}`,
-      ),
+      ...conversationHistory.map((turn) => `${turn.role}: ${turn.content}`),
       `user: ${question}`,
-    ].join("\n").slice(-8000);
+    ]
+      .join("\n")
+      .slice(-8000);
 
     // Generate the query vector and retrieve only the user's active versions.
     const queryVector = await embedQuery(retrievalQuery);
@@ -169,11 +167,7 @@ export async function askQuestion(request: Request, response: Response) {
     }));
 
     const grounded = evidence.length
-      ? await generateGroundedAnswer(
-          question,
-          evidence,
-          conversationHistory,
-        )
+      ? await generateGroundedAnswer(question, evidence, conversationHistory)
       : {
           answer:
             "I couldn't find sufficiently relevant indexed document passages to answer this question. Try rephrasing it or uploading a relevant document.",
@@ -187,9 +181,7 @@ export async function askQuestion(request: Request, response: Response) {
           grounded.evidenceChunkIds.includes(row.id),
         );
 
-    const sourceByChunkId = new Map(
-      retrieved.rows.map((row) => [row.id, row]),
-    );
+    const sourceByChunkId = new Map(retrieved.rows.map((row) => [row.id, row]));
 
     // Persist the answer and its citations atomically.
     await client.query("BEGIN");
@@ -369,17 +361,19 @@ export async function askQuestion(request: Request, response: Response) {
     await client.query("ROLLBACK").catch(() => undefined);
 
     if (userMessageId) {
-      await pool.query(
-        `UPDATE messages
+      await pool
+        .query(
+          `UPDATE messages
          SET status = 'failed'
          WHERE id = $1
            AND user_id = $2
            AND role = 'user'
            AND status = 'pending'`,
-        [userMessageId, userId],
-      ).catch((statusError) => {
-        console.error("Could not mark failed chat message:", statusError);
-      });
+          [userMessageId, userId],
+        )
+        .catch((statusError) => {
+          console.error("Could not mark failed chat message:", statusError);
+        });
     }
 
     console.error("Chat request failed:", error);

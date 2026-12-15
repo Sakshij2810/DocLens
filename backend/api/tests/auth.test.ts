@@ -1,3 +1,5 @@
+// backend/api/tests/auth.test.ts ->	Tests authentication functionality.
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -5,10 +7,7 @@ import {
   getSessionExpiry,
   hashSessionToken,
 } from "../src/auth/session.js";
-import {
-  hashPassword,
-  verifyPassword,
-} from "../src/auth/password.js";
+import { hashPassword, verifyPassword } from "../src/auth/password.js";
 
 test("password hashes can be verified", async () => {
   const password = "DocLensTest123!";
@@ -21,10 +20,7 @@ test("password hashes can be verified", async () => {
 test("incorrect passwords are rejected", async () => {
   const hash = await hashPassword("CorrectPassword123!");
 
-  assert.equal(
-    await verifyPassword("WrongPassword123!", hash),
-    false,
-  );
+  assert.equal(await verifyPassword("WrongPassword123!", hash), false);
 });
 
 test("identical passwords receive different salts and hashes", async () => {

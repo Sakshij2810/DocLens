@@ -1,3 +1,5 @@
+// backend/worker/src/queue/ingestion-queue.ts ->	Handles ingestion job operations, such as adding or managing jobs.
+
 import type { Pool } from "pg";
 
 export interface IngestionJob {
@@ -186,7 +188,6 @@ export async function recoverExpiredJobs(
     client.release();
   }
 }
-
 
 export async function claimNextJob(
   pool: Pool,

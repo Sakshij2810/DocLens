@@ -1,3 +1,5 @@
+# Specifies files Git should not track, such as environment files and dependencies.
+
 node_modules/
 .next/
 *.tsbuildinfo

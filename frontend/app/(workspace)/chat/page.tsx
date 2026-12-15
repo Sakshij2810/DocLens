@@ -73,7 +73,6 @@ type Conversation = {
   last_message?: string;
 };
 
-
 function LensMark({ small = false }: { small?: boolean }) {
   return (
     <span
@@ -82,8 +81,12 @@ function LensMark({ small = false }: { small?: boolean }) {
       }`}
       aria-hidden="true"
     >
-      <span className={`rounded-full bg-neutral-950 ${small ? "size-4" : "size-5"}`} />
-      <span className={`absolute rounded-full bg-white ${small ? "size-1.5" : "size-2"}`} />
+      <span
+        className={`rounded-full bg-neutral-950 ${small ? "size-4" : "size-5"}`}
+      />
+      <span
+        className={`absolute rounded-full bg-white ${small ? "size-1.5" : "size-2"}`}
+      />
     </span>
   );
 }
@@ -128,14 +131,18 @@ export default function ChatPage() {
   const [documentsLoading, setDocumentsLoading] = useState(false);
   const [documentsError, setDocumentsError] = useState("");
   const [uploading, setUploading] = useState(false);
-  const [deletingDocumentId, setDeletingDocumentId] = useState<string | null>(null);
+  const [deletingDocumentId, setDeletingDocumentId] = useState<string | null>(
+    null,
+  );
   const [uploadMessage, setUploadMessage] = useState("");
   const [uploadError, setUploadError] = useState("");
   const [view, setView] = useState<WorkspaceView>("conversations");
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
+  const [activeConversationId, setActiveConversationId] = useState<
+    string | null
+  >(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [question, setQuestion] = useState("");
   const [sending, setSending] = useState(false);
@@ -152,7 +159,8 @@ export default function ChatPage() {
   const sourceCardRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
   useEffect(() => {
-    if (!isResizingSources || !sourcePanelOpen || view !== "conversations") return;
+    if (!isResizingSources || !sourcePanelOpen || view !== "conversations")
+      return;
 
     const handlePointerMove = (event: PointerEvent) => {
       const sidebarWidth = desktopSidebarOpen ? 245 : 0;
@@ -220,13 +228,18 @@ export default function ChatPage() {
         credentials: "include",
         cache: "no-store",
       });
-      if (!response.ok) throw new Error("This conversation could not be opened.");
+      if (!response.ok)
+        throw new Error("This conversation could not be opened.");
       const data = await response.json();
       setActiveConversationId(id);
       setMessages(data.messages ?? []);
       setView("conversations");
     } catch (failure) {
-      setChatError(failure instanceof Error ? failure.message : "Unable to open conversation.");
+      setChatError(
+        failure instanceof Error
+          ? failure.message
+          : "Unable to open conversation.",
+      );
     } finally {
       setChatLoading(false);
     }
@@ -288,9 +301,10 @@ export default function ChatPage() {
   }, [user, loadDocuments]);
   useEffect(() => {
     if (!user) return;
-    void loadConversations().catch(() => setChatError("Unable to load conversation history."));
+    void loadConversations().catch(() =>
+      setChatError("Unable to load conversation history."),
+    );
   }, [user, loadConversations]);
-
 
   useEffect(() => {
     const hasActiveIngestion = documents.some((document) => {
@@ -335,11 +349,14 @@ export default function ChatPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           question: text,
-          ...(activeConversationId ? { conversationId: activeConversationId } : {}),
+          ...(activeConversationId
+            ? { conversationId: activeConversationId }
+            : {}),
         }),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error ?? "Your question could not be answered.");
+      if (!response.ok)
+        throw new Error(data.error ?? "Your question could not be answered.");
 
       setActiveConversationId(data.conversationId);
       setMessages((current) => [
@@ -349,9 +366,15 @@ export default function ChatPage() {
       ]);
       await loadConversations();
     } catch (failure) {
-      setMessages((current) => current.filter((message) => message.id !== temporaryId));
+      setMessages((current) =>
+        current.filter((message) => message.id !== temporaryId),
+      );
       setQuestion(text);
-      setChatError(failure instanceof Error ? failure.message : "Unable to send your question.");
+      setChatError(
+        failure instanceof Error
+          ? failure.message
+          : "Unable to send your question.",
+      );
     } finally {
       setSending(false);
     }
@@ -388,9 +411,12 @@ export default function ChatPage() {
       setMessages((current) =>
         current.map((message) =>
           message.role === "assistant"
-            ? { ...message, citations: (message.citations ?? []).filter(
-                (citation) => citation.filename !== document.filename,
-              ) }
+            ? {
+                ...message,
+                citations: (message.citations ?? []).filter(
+                  (citation) => citation.filename !== document.filename,
+                ),
+              }
             : message,
         ),
       );
@@ -426,7 +452,10 @@ export default function ChatPage() {
     setUploadError("");
     setUploadMessage("");
 
-    if (file.type !== "application/pdf" || !file.name.toLowerCase().endsWith(".pdf")) {
+    if (
+      file.type !== "application/pdf" ||
+      !file.name.toLowerCase().endsWith(".pdf")
+    ) {
       setUploadError("Choose a PDF file to upload.");
       return;
     }
@@ -494,7 +523,9 @@ export default function ChatPage() {
 
   if (!user) return null;
 
-  const readyCount = documents.filter((document) => document.status === "ready").length;
+  const readyCount = documents.filter(
+    (document) => document.status === "ready",
+  ).length;
 
   const sourceEntries: Array<Citation & { sourceKey: string }> = [];
   for (const message of messages) {
@@ -524,9 +555,13 @@ export default function ChatPage() {
   };
 
   return (
-    <main className={`grid h-dvh min-h-0 overflow-hidden bg-[#080808] text-neutral-100 ${
-      desktopSidebarOpen ? "lg:grid-cols-[14.75rem_minmax(0,1fr)]" : "lg:grid-cols-1"
-    }`}>
+    <main
+      className={`grid h-dvh min-h-0 overflow-hidden bg-[#080808] text-neutral-100 ${
+        desktopSidebarOpen
+          ? "lg:grid-cols-[14.75rem_minmax(0,1fr)]"
+          : "lg:grid-cols-1"
+      }`}
+    >
       {mobileSidebarOpen && (
         <button
           type="button"
@@ -535,12 +570,17 @@ export default function ChatPage() {
           className="fixed inset-0 z-40 bg-black/60 lg:hidden"
         />
       )}
-      <aside className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col overflow-hidden border-r border-white/10 bg-[#0f0f0f] p-5 pb-24 transition-transform duration-300 lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:w-auto lg:translate-x-0 lg:border-r-0 ${
-      `${mobileSidebarOpen ? "translate-x-0" : "-translate-x-full"} ${desktopSidebarOpen ? "lg:flex" : "lg:hidden"}`
-    }`}>
+
+      {/* sidebar */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col overflow-hidden border-r border-white/10 bg-[#0f0f0f] p-5 pb-24 transition-transform duration-300 lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:w-auto lg:translate-x-0 lg:border-r-0 ${`${mobileSidebarOpen ? "translate-x-0" : "-translate-x-full"} ${desktopSidebarOpen ? "lg:flex" : "lg:hidden"}`}`}
+      >
         <div className="mb-8 flex items-center justify-between gap-3">
-          <Link href="/" className="flex items-center gap-3 text-base font-bold tracking-tight">
-          <LensMark />
+          <Link
+            href="/"
+            className="flex items-center gap-3 text-base font-bold tracking-tight"
+          >
+            <LensMark />
             <span>DocLens</span>
           </Link>
           <button
@@ -591,11 +631,17 @@ export default function ChatPage() {
 
         <div className="mt-6 flex min-h-0 flex-1 flex-col border-t border-white/10 pt-5">
           <div className="mb-3 flex shrink-0 items-center justify-between">
-            <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500">Recent conversations</p>
-            <span className="text-xs text-neutral-600">{conversations.length}</span>
+            <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
+              Recent conversations
+            </p>
+            <span className="text-xs text-neutral-600">
+              {conversations.length}
+            </span>
           </div>
           {conversations.length === 0 ? (
-            <p className="text-xs leading-5 text-neutral-500">Your questions will appear here.</p>
+            <p className="text-xs leading-5 text-neutral-500">
+              Your questions will appear here.
+            </p>
           ) : (
             <div className="min-h-0 flex-1 space-y-1 overflow-y-auto pr-1">
               {conversations.slice(0, 8).map((conversation) => (
@@ -622,7 +668,9 @@ export default function ChatPage() {
             </span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-[11px] font-medium">{user.email}</p>
-              <p className="mt-1 text-[10px] text-neutral-500">Private workspace</p>
+              <p className="mt-1 text-[10px] text-neutral-500">
+                Private workspace
+              </p>
             </div>
           </div>
           <button
@@ -636,6 +684,7 @@ export default function ChatPage() {
       </aside>
 
       <section className="flex h-full min-h-0 min-w-0 flex-col">
+        {/* header */}
         <header className="sticky top-0 z-30 flex min-h-16 flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-[#0e0e0e]/90 px-5 py-4 sm:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button
@@ -649,7 +698,9 @@ export default function ChatPage() {
             </button>
             <button
               type="button"
-              aria-label={desktopSidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
+              aria-label={
+                desktopSidebarOpen ? "Collapse sidebar" : "Expand sidebar"
+              }
               aria-expanded={desktopSidebarOpen}
               onClick={() => setDesktopSidebarOpen((open) => !open)}
               className="hidden size-9 shrink-0 place-items-center rounded-full border border-white/25 bg-white/[0.05] text-white transition hover:bg-white/10 lg:grid"
@@ -669,8 +720,16 @@ export default function ChatPage() {
                 type="button"
                 onClick={() => setSourcePanelOpen((open) => !open)}
                 aria-expanded={sourcePanelOpen}
-                aria-label={sourcePanelOpen ? "Close document preview" : "Open document preview"}
-                title={sourcePanelOpen ? "Close document preview" : "Open document preview"}
+                aria-label={
+                  sourcePanelOpen
+                    ? "Close document preview"
+                    : "Open document preview"
+                }
+                title={
+                  sourcePanelOpen
+                    ? "Close document preview"
+                    : "Open document preview"
+                }
                 className="flex items-center gap-2 rounded-full border border-white/20 px-3 py-2 transition hover:bg-white/10 hover:text-white"
               >
                 {sourcePanelOpen ? <EyeOff size={15} /> : <Eye size={15} />}
@@ -685,6 +744,7 @@ export default function ChatPage() {
           </div>
         </header>
 
+        {/* document / conversation view */}
         <div
           className="grid min-h-0 flex-1 overflow-hidden"
           style={{
@@ -757,11 +817,15 @@ export default function ChatPage() {
                 <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3">
                   <div className="rounded-xl border border-white/15 bg-white/[0.04] p-4">
                     <p className="text-xs text-neutral-500">Total documents</p>
-                    <p className="mt-2 text-2xl font-semibold tabular-nums">{documents.length}</p>
+                    <p className="mt-2 text-2xl font-semibold tabular-nums">
+                      {documents.length}
+                    </p>
                   </div>
                   <div className="rounded-xl border border-white/15 bg-white/[0.04] p-4">
                     <p className="text-xs text-neutral-500">Ready to query</p>
-                    <p className="mt-2 text-2xl font-semibold tabular-nums">{readyCount}</p>
+                    <p className="mt-2 text-2xl font-semibold tabular-nums">
+                      {readyCount}
+                    </p>
                   </div>
                   <div className="col-span-2 rounded-xl border border-white/15 bg-white/[0.04] p-4 sm:col-span-1">
                     <p className="text-xs text-neutral-500">Upload limit</p>
@@ -776,13 +840,18 @@ export default function ChatPage() {
                     disabled={documentsLoading}
                     className="flex items-center gap-2 text-xs text-neutral-400 transition hover:text-white disabled:opacity-50"
                   >
-                    <RefreshCw size={13} className={documentsLoading ? "animate-spin" : ""} />
+                    <RefreshCw
+                      size={13}
+                      className={documentsLoading ? "animate-spin" : ""}
+                    />
                     Refresh
                   </button>
                 </div>
 
                 {documentsError && (
-                  <p className="mt-5 text-sm text-neutral-300">{documentsError}</p>
+                  <p className="mt-5 text-sm text-neutral-300">
+                    {documentsError}
+                  </p>
                 )}
 
                 {documentsLoading && documents.length === 0 ? (
@@ -795,9 +864,12 @@ export default function ChatPage() {
                     <span className="flex size-14 items-center justify-center rounded-full border border-white/20 bg-white/[0.05]">
                       <FolderOpen size={22} className="text-neutral-300" />
                     </span>
-                    <h2 className="mt-5 text-lg font-medium">Your library is empty</h2>
+                    <h2 className="mt-5 text-lg font-medium">
+                      Your library is empty
+                    </h2>
                     <p className="mt-2 max-w-sm text-sm leading-relaxed text-neutral-400">
-                      Upload a PDF to add it to your private library. You can upload files up to 20 MB.
+                      Upload a PDF to add it to your private library. You can
+                      upload files up to 20 MB.
                     </p>
                     <button
                       onClick={() => fileInput.current?.click()}
@@ -831,8 +903,11 @@ export default function ChatPage() {
                             </p>
                             {document.extraction_quality === "partial" && (
                               <p className="mt-2 max-w-lg text-xs leading-relaxed text-neutral-400">
-                                Partial extraction: {document.searchable_page_count ?? 0} of {document.page_count ?? 0} pages are searchable.
-                                {(document.likely_scanned_page_count ?? 0) > 0 &&
+                                Partial extraction:{" "}
+                                {document.searchable_page_count ?? 0} of{" "}
+                                {document.page_count ?? 0} pages are searchable.
+                                {(document.likely_scanned_page_count ?? 0) >
+                                  0 &&
                                   ` ${document.likely_scanned_page_count} page(s) may be scanned images.`}
                                 {(document.low_quality_page_count ?? 0) > 0 &&
                                   ` ${document.low_quality_page_count} page(s) have low-quality text.`}
@@ -847,7 +922,9 @@ export default function ChatPage() {
                             ) : (
                               <Clock3 size={13} />
                             )}
-                            {statusLabel(document.version_status ?? document.status)}
+                            {statusLabel(
+                              document.version_status ?? document.status,
+                            )}
                           </span>
                           <a
                             href={`/api/documents/${document.id}/file?inline=1`}
@@ -872,7 +949,11 @@ export default function ChatPage() {
                             onClick={() => void handleDeleteDocument(document)}
                             disabled={deletingDocumentId !== null}
                             aria-label={`Delete ${document.filename}`}
-                            title={deletingDocumentId === document.id ? "Deleting" : "Delete PDF"}
+                            title={
+                              deletingDocumentId === document.id
+                                ? "Deleting"
+                                : "Delete PDF"
+                            }
                             className="grid size-8 place-items-center rounded-lg text-neutral-400 transition hover:bg-white/10 hover:text-white disabled:opacity-40"
                           >
                             <Trash2 size={16} />
@@ -884,14 +965,17 @@ export default function ChatPage() {
                 )}
 
                 <p className="mt-6 border-t border-white/10 pt-4 text-xs leading-relaxed text-neutral-500">
-                  Your files stay private. Documents become searchable only after successful extraction and indexing.
+                  Your files stay private. Documents become searchable only
+                  after successful extraction and indexing.
                 </p>
               </div>
             ) : (
               <>
                 <div className="flex min-h-18 items-center justify-between gap-3 border-b border-white/10 bg-white/[0.03] px-5 sm:px-8">
                   <div>
-                    <h1 className="text-sm font-semibold">Your conversations</h1>
+                    <h1 className="text-sm font-semibold">
+                      Your conversations
+                    </h1>
                     <p className="mt-1 text-xs text-neutral-500">
                       {documents.length} documents · current library
                     </p>
@@ -915,9 +999,9 @@ export default function ChatPage() {
                           Ask your documents.
                         </h2>
                         <p className="mt-4 max-w-lg text-sm leading-relaxed text-neutral-400">
-                          Ask a question about your uploaded PDFs. Answers use your documents
-                          as evidence and show the source pages. If the evidence is insufficient,
-                          DocLens will say so.
+                          Ask a question about your uploaded PDFs. Answers use
+                          your documents as evidence and show the source pages.
+                          If the evidence is insufficient, DocLens will say so.
                         </p>
                         {documents.length === 0 && (
                           <button
@@ -946,47 +1030,60 @@ export default function ChatPage() {
                               : "border border-white/10 bg-white/[0.04] text-neutral-200"
                           }`}
                         >
-                          <p className="whitespace-pre-wrap text-sm leading-7">{message.content}</p>
+                          <p className="whitespace-pre-wrap text-sm leading-7">
+                            {message.content}
+                          </p>
                           {message.status === "abstained" && (
                             <p className="mt-3 text-xs text-neutral-400">
-                              Unable to verify this answer from the available evidence.
+                              Unable to verify this answer from the available
+                              evidence.
                             </p>
                           )}
-                          {message.role === "assistant" && message.citations && message.citations.length > 0 && (
-                            <div className="mt-4 border-t border-white/10 pt-3">
-                              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-500">
-                                Sources
-                              </p>
-                              <div className="space-y-3">
-                                {message.citations.map((citation, index) => (
-                                  <div key={`${message.id}-${index}`} className="rounded-lg bg-black/20 p-3">
-                                    <button
-                                      type="button"
-                                      onClick={() => scrollToSource(citation)}
-                                      className="text-left text-xs font-medium text-neutral-200 underline decoration-white/25 underline-offset-4 transition hover:text-white hover:decoration-white"
-                                      title="Show this source in the document preview"
+                          {message.role === "assistant" &&
+                            message.citations &&
+                            message.citations.length > 0 && (
+                              <div className="mt-4 border-t border-white/10 pt-3">
+                                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-500">
+                                  Sources
+                                </p>
+                                <div className="space-y-3">
+                                  {message.citations.map((citation, index) => (
+                                    <div
+                                      key={`${message.id}-${index}`}
+                                      className="rounded-lg bg-black/20 p-3"
                                     >
-                                      {citation.filename} · {citation.pageStart === citation.pageEnd
-                                        ? `Page ${citation.pageStart}`
-                                        : `Pages ${citation.pageStart}–${citation.pageEnd}`}
-                                    </button>
-                                    <p className="mt-2 text-xs leading-5 text-neutral-400">
-                                      “{citation.quote}”
-                                    </p>
-                                  </div>
-                                ))}
+                                      <button
+                                        type="button"
+                                        onClick={() => scrollToSource(citation)}
+                                        className="text-left text-xs font-medium text-neutral-200 underline decoration-white/25 underline-offset-4 transition hover:text-white hover:decoration-white"
+                                        title="Show this source in the document preview"
+                                      >
+                                        {citation.filename} ·{" "}
+                                        {citation.pageStart === citation.pageEnd
+                                          ? `Page ${citation.pageStart}`
+                                          : `Pages ${citation.pageStart}–${citation.pageEnd}`}
+                                      </button>
+                                      <p className="mt-2 text-xs leading-5 text-neutral-400">
+                                        “{citation.quote}”
+                                      </p>
+                                    </div>
+                                  ))}
+                                </div>
                               </div>
-                            </div>
-                          )}
+                            )}
                         </div>
                       </div>
                     ))}
 
                     {chatLoading && (
-                      <p className="text-sm text-neutral-500">Loading conversation…</p>
+                      <p className="text-sm text-neutral-500">
+                        Loading conversation…
+                      </p>
                     )}
                     {sending && (
-                      <div className="text-sm text-neutral-500">Searching your documents…</div>
+                      <div className="text-sm text-neutral-500">
+                        Searching your documents…
+                      </div>
                     )}
                     {chatError && (
                       <p className="rounded-lg border border-white/15 bg-white/[0.04] px-4 py-3 text-sm text-neutral-300">
@@ -995,7 +1092,10 @@ export default function ChatPage() {
                     )}
                   </div>
 
-                  <form onSubmit={handleSendQuestion} className="shrink-0 border-t border-white/10 bg-[#080808] px-5 py-4 sm:px-8">
+                  <form
+                    onSubmit={handleSendQuestion}
+                    className="shrink-0 border-t border-white/10 bg-[#080808] px-5 py-4 sm:px-8"
+                  >
                     <div className="mx-auto flex max-w-4xl items-end gap-3 rounded-2xl border border-white/15 bg-white/[0.04] p-3">
                       <textarea
                         value={question}
@@ -1021,7 +1121,8 @@ export default function ChatPage() {
                       </button>
                     </div>
                     <p className="mx-auto mt-2 max-w-4xl text-xs text-neutral-600">
-                      Answers are grounded in retrieved passages. Always verify important decisions against the cited source.
+                      Answers are grounded in retrieved passages. Always verify
+                      important decisions against the cited source.
                     </p>
                   </form>
                   <input
@@ -1031,80 +1132,93 @@ export default function ChatPage() {
                     className="hidden"
                     onChange={handleUpload}
                   />
-                  {uploadError && <p className="px-8 pb-3 text-sm text-neutral-300">{uploadError}</p>}
-                  {uploadMessage && <p className="px-8 pb-3 text-sm text-neutral-300">{uploadMessage}</p>}
+                  {uploadError && (
+                    <p className="px-8 pb-3 text-sm text-neutral-300">
+                      {uploadError}
+                    </p>
+                  )}
+                  {uploadMessage && (
+                    <p className="px-8 pb-3 text-sm text-neutral-300">
+                      {uploadMessage}
+                    </p>
+                  )}
                 </div>
               </>
             )}
           </section>
 
+          {/* document preview */}
           {view === "conversations" && sourcePanelOpen && (
             <>
-          <div
-            role="separator"
-            aria-label="Resize document preview"
-            aria-orientation="vertical"
-            onPointerDown={(event) => {
-              event.preventDefault();
-              setIsResizingSources(true);
-            }}
-            className="hidden cursor-col-resize touch-none items-center justify-center bg-white/[0.025] transition hover:bg-white/10 lg:flex"
-            title="Drag to resize chat and document preview"
-          >
-            <span className="h-12 w-1 rounded-full bg-white/20" />
-          </div>
-
-          <aside className="hidden min-h-0 overflow-y-auto border-l border-white/10 bg-[#101010] p-4 lg:block">
-            <div className="sticky top-0 z-10 -mx-4 -mt-4 mb-4 flex items-center justify-between border-b border-white/10 bg-[#101010] px-5 py-4">
-              <h2 className="text-xs font-semibold uppercase tracking-wider">Document preview</h2>
-              <span className="text-xs text-neutral-500">{sourceEntries.length} cited</span>
-            </div>
-
-            {sourceEntries.length === 0 ? (
-              <p className="mt-3 text-xs leading-relaxed text-neutral-500">
-                Citations from your answers will appear here.
-              </p>
-            ) : (
-              <div className="space-y-5">
-                {sourceEntries.map((source) => (
-                  <div
-                    key={source.sourceKey}
-                    ref={(element) => {
-                      sourceCardRefs.current[source.sourceKey] = element;
-                    }}
-                    className={`scroll-mt-20 rounded-xl border p-3 transition ${
-                      activeSourceKey === source.sourceKey
-                        ? "border-white/60 bg-white/[0.08]"
-                        : "border-white/10 bg-white/[0.035]"
-                    }`}
-                  >
-                    <div className="mb-3">
-                      <p className="break-words text-sm font-medium text-neutral-100">
-                        {source.filename}
-                      </p>
-                      <p className="mt-1 text-xs text-neutral-500">
-                        {source.pageStart === source.pageEnd
-                          ? `Page ${source.pageStart}`
-                          : `Pages ${source.pageStart}–${source.pageEnd}`}
-                      </p>
-                    </div>
-                    {source.documentId ? (
-                      <iframe
-                        key={`${source.documentId}-${source.pageStart}`}
-                        src={`/api/documents/${encodeURIComponent(source.documentId)}/file?inline=1#page=${source.pageStart}`}
-                        title={`${source.filename}, page ${source.pageStart}`}
-                        className="h-[calc(100dvh-190px)] min-h-[520px] w-full rounded-lg border border-white/15 bg-white"
-                      />
-                    ) : (
-                      <p className="rounded-lg border border-white/10 p-4 text-xs text-neutral-400">
-                        PDF preview unavailable for this older citation.
-                      </p>
-                    )}
-                  </div>
-                ))}
+              <div
+                role="separator"
+                aria-label="Resize document preview"
+                aria-orientation="vertical"
+                onPointerDown={(event) => {
+                  event.preventDefault();
+                  setIsResizingSources(true);
+                }}
+                className="hidden cursor-col-resize touch-none items-center justify-center bg-white/[0.025] transition hover:bg-white/10 lg:flex"
+                title="Drag to resize chat and document preview"
+              >
+                <span className="h-12 w-1 rounded-full bg-white/20" />
               </div>
-            )}
-          </aside>
+
+              <aside className="hidden min-h-0 overflow-y-auto border-l border-white/10 bg-[#101010] p-4 lg:block">
+                <div className="sticky top-0 z-10 -mx-4 -mt-4 mb-4 flex items-center justify-between border-b border-white/10 bg-[#101010] px-5 py-4">
+                  <h2 className="text-xs font-semibold uppercase tracking-wider">
+                    Document preview
+                  </h2>
+                  <span className="text-xs text-neutral-500">
+                    {sourceEntries.length} cited
+                  </span>
+                </div>
+
+                {sourceEntries.length === 0 ? (
+                  <p className="mt-3 text-xs leading-relaxed text-neutral-500">
+                    Citations from your answers will appear here.
+                  </p>
+                ) : (
+                  <div className="space-y-5">
+                    {sourceEntries.map((source) => (
+                      <div
+                        key={source.sourceKey}
+                        ref={(element) => {
+                          sourceCardRefs.current[source.sourceKey] = element;
+                        }}
+                        className={`scroll-mt-20 rounded-xl border p-3 transition ${
+                          activeSourceKey === source.sourceKey
+                            ? "border-white/60 bg-white/[0.08]"
+                            : "border-white/10 bg-white/[0.035]"
+                        }`}
+                      >
+                        <div className="mb-3">
+                          <p className="break-words text-sm font-medium text-neutral-100">
+                            {source.filename}
+                          </p>
+                          <p className="mt-1 text-xs text-neutral-500">
+                            {source.pageStart === source.pageEnd
+                              ? `Page ${source.pageStart}`
+                              : `Pages ${source.pageStart}–${source.pageEnd}`}
+                          </p>
+                        </div>
+                        {source.documentId ? (
+                          <iframe
+                            key={`${source.documentId}-${source.pageStart}`}
+                            src={`/api/documents/${encodeURIComponent(source.documentId)}/file?inline=1#page=${source.pageStart}`}
+                            title={`${source.filename}, page ${source.pageStart}`}
+                            className="h-[calc(100dvh-190px)] min-h-[520px] w-full rounded-lg border border-white/15 bg-white"
+                          />
+                        ) : (
+                          <p className="rounded-lg border border-white/10 p-4 text-xs text-neutral-400">
+                            PDF preview unavailable for this older citation.
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </aside>
             </>
           )}
         </div>

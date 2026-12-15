@@ -1,3 +1,5 @@
+// backend/api/src/index.ts -> Entry point that starts the API server and listens on the configured port.
+
 import "dotenv/config";
 import { z } from "zod";
 import { createApp } from "./app.js";

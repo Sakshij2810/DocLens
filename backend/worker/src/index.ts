@@ -1,3 +1,5 @@
+// backend/worker/src/index.ts	-> Starts the background worker, configures Redis/BullMQ and manages worker lifecycle.
+
 import "dotenv/config";
 import { Worker } from "bullmq";
 import Redis from "ioredis";
@@ -19,11 +21,13 @@ import { processIngestionJob } from "./ingestion/ingestion-processor.js";
 
 const RECOVERY_INTERVAL_MS = 30_000;
 
-const config = z.object({
-  GEMINI_API_KEY: z.string().min(1),
-  GEMINI_EMBEDDING_MODEL: z.string().default("gemini-embedding-2"),
-  GEMINI_EMBEDDING_DIMENSIONS: z.coerce.number().int().default(768),
-}).parse(process.env);
+const config = z
+  .object({
+    GEMINI_API_KEY: z.string().min(1),
+    GEMINI_EMBEDDING_MODEL: z.string().default("gemini-embedding-2"),
+    GEMINI_EMBEDDING_DIMENSIONS: z.coerce.number().int().default(768),
+  })
+  .parse(process.env);
 
 async function run(): Promise<void> {
   const embeddings = createGeminiEmbeddings(config.GEMINI_API_KEY, {
@@ -31,13 +35,10 @@ async function run(): Promise<void> {
     dimensions: config.GEMINI_EMBEDDING_DIMENSIONS,
   });
 
-  const workerConnection = new Redis(
-    process.env.REDIS_URL!,
-    {
-      maxRetriesPerRequest: null,
-      enableReadyCheck: true,
-    },
-  );
+  const workerConnection = new Redis(process.env.REDIS_URL!, {
+    maxRetriesPerRequest: null,
+    enableReadyCheck: true,
+  });
 
   workerConnection.on("error", (error) => {
     console.error("BullMQ worker Redis error:", error.message);

@@ -1,3 +1,5 @@
+// backend/worker/tests/chunker.test.ts -> 	Tests document chunking behaviour.
+
 import assert from "node:assert/strict";
 import test from "node:test";
 import { chunkPdf } from "../src/ingestion/chunker.js";
@@ -31,9 +33,7 @@ function createPage(
     })),
     tableRows: tableRows.map((cells, rowIndex) => {
       const sourceLineIndex = lines.findIndex(
-        (line) =>
-          normalizeForTest(line) ===
-          normalizeForTest(cells.join(" ")),
+        (line) => normalizeForTest(line) === normalizeForTest(cells.join(" ")),
       );
 
       if (sourceLineIndex < 0) {
@@ -92,10 +92,10 @@ test("splits long text within the configured limit and preserves overlap", () =>
   const second = "B".repeat(70);
   const text = `${first} ${second}`;
 
-  const chunks = chunkPdf(
-    createExtraction([createPage(1, [text])]),
-    { maxCharacters: 100, overlapCharacters: 20 },
-  );
+  const chunks = chunkPdf(createExtraction([createPage(1, [text])]), {
+    maxCharacters: 100,
+    overlapCharacters: 20,
+  });
 
   assert.ok(chunks.length >= 2);
   assert.ok(chunks.every((chunk) => chunk.content.length <= 100));
@@ -128,8 +128,8 @@ test("repeats table headers when rows span multiple chunks", () => {
   const secondRow = ["POL-002", "B".repeat(45)];
   const thirdRow = ["POL-003", "C".repeat(45)];
 
-  const lines = [header, firstRow, secondRow, thirdRow].map(
-    (cells) => cells.join(" "),
+  const lines = [header, firstRow, secondRow, thirdRow].map((cells) =>
+    cells.join(" "),
   );
 
   const result = createExtraction([
@@ -159,26 +159,23 @@ test("preserves overlap when consecutive blocks exceed the chunk limit", () => {
   const first = "A".repeat(90);
   const second = "B".repeat(90);
 
-  const chunks = chunkPdf(
-    createExtraction([createPage(1, [first, second])]),
-    { maxCharacters: 100, overlapCharacters: 20 },
-  );
+  const chunks = chunkPdf(createExtraction([createPage(1, [first, second])]), {
+    maxCharacters: 100,
+    overlapCharacters: 20,
+  });
 
   assert.ok(chunks.length >= 2);
   assert.ok(chunks.every((chunk) => chunk.content.length <= 100));
   assert.ok(chunks[1]?.content.startsWith("A".repeat(20)));
   const preservedBCharacters = chunks.reduce(
-    (total, chunk) =>
-      total + (chunk.content.match(/B/g)?.length ?? 0),
+    (total, chunk) => total + (chunk.content.match(/B/g)?.length ?? 0),
     0,
   );
   assert.ok(preservedBCharacters >= 90);
 });
 
 test("rejects invalid chunk size and overlap settings", () => {
-  const result = createExtraction([
-    createPage(1, ["A short paragraph."]),
-  ]);
+  const result = createExtraction([createPage(1, ["A short paragraph."])]);
 
   assert.throws(
     () => chunkPdf(result, { maxCharacters: 50 }),
@@ -186,10 +183,11 @@ test("rejects invalid chunk size and overlap settings", () => {
   );
 
   assert.throws(
-    () => chunkPdf(result, {
-      maxCharacters: 100,
-      overlapCharacters: 100,
-    }),
+    () =>
+      chunkPdf(result, {
+        maxCharacters: 100,
+        overlapCharacters: 100,
+      }),
     /CHUNK_OVERLAP_INVALID/,
   );
 });
@@ -198,10 +196,10 @@ test("preserves overlap between consecutive text blocks", () => {
   const first = "A".repeat(70);
   const second = "B".repeat(70);
 
-  const chunks = chunkPdf(
-    createExtraction([createPage(1, [first, second])]),
-    { maxCharacters: 100, overlapCharacters: 20 },
-  );
+  const chunks = chunkPdf(createExtraction([createPage(1, [first, second])]), {
+    maxCharacters: 100,
+    overlapCharacters: 20,
+  });
 
   assert.ok(chunks.length >= 2);
   assert.ok(chunks[0]?.content.endsWith("A".repeat(20)));
@@ -221,13 +219,12 @@ test("splits oversized table rows without losing their header or cell content", 
 
   assert.ok(chunks.length >= 2);
   assert.ok(chunks.every((chunk) => chunk.content.length <= 100));
-  assert.ok(chunks.every((chunk) =>
-    chunk.content.includes("Policy ID | Description"),
-  ));
+  assert.ok(
+    chunks.every((chunk) => chunk.content.includes("Policy ID | Description")),
+  );
   assert.ok(chunks.some((chunk) => chunk.content.includes("POL-004")));
   assert.ok(chunks.some((chunk) => chunk.content.includes("D".repeat(30))));
 });
-
 
 test("keeps separate adjacent tables with their own headers", () => {
   const firstHeader = ["BENEFIT", "ANNUAL LIMIT"];
@@ -235,24 +232,12 @@ test("keeps separate adjacent tables with their own headers", () => {
   const secondHeader = ["TRAVEL", "ANNUAL LIMIT"];
   const secondRow = ["Travel allowance", "INR 40000"];
 
-  const rows = [
-    firstHeader,
-    firstRow,
-    secondHeader,
-    secondRow,
-  ];
+  const rows = [firstHeader, firstRow, secondHeader, secondRow];
 
   const lines = rows.map((cells) => cells.join(" "));
 
   const chunks = chunkPdf(
-    createExtraction([
-      createPage(
-        1,
-        lines,
-        rows,
-        [0, 0, 1, 1],
-      ),
-    ]),
+    createExtraction([createPage(1, lines, rows, [0, 0, 1, 1])]),
   );
 
   assert.equal(chunks.length, 2);

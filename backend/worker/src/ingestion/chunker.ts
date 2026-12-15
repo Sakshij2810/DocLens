@@ -1,3 +1,5 @@
+// backend/worker/src/ingestion/chunker.ts ->	Splits extracted document content into smaller chunks suitable for embedding and retrieval.
+
 import type {
   ExtractedPage,
   ExtractedTableRow,
@@ -191,8 +193,8 @@ export function chunkPdf(
         let remaining = text;
 
         while (remaining.length > 0) {
-          const available = maxCharacters - currentContent.length -
-            (currentContent ? 1 : 0);
+          const available =
+            maxCharacters - currentContent.length - (currentContent ? 1 : 0);
 
           if (remaining.length <= available) {
             currentContent = currentContent
@@ -241,9 +243,7 @@ export function chunkPdf(
         return;
       }
 
-      const candidate = currentContent
-        ? `${currentContent}\n${value}`
-        : value;
+      const candidate = currentContent ? `${currentContent}\n${value}` : value;
 
       if (candidate.length <= maxCharacters) {
         currentContent = candidate;
@@ -255,8 +255,8 @@ export function chunkPdf(
     };
 
     const tableGroups: Array<
-      { kind: "text"; text: string } |
-      { kind: "table"; tableGroupIndex: number; rows: string[] }
+      | { kind: "text"; text: string }
+      | { kind: "table"; tableGroupIndex: number; rows: string[] }
     > = [];
 
     for (const line of lines) {

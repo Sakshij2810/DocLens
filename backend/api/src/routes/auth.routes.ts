@@ -1,3 +1,5 @@
+// backend/api/src/routes/auth.routes.ts ->	Defines authentication API endpoints.
+
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import {

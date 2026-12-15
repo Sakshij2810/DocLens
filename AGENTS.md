@@ -1,3 +1,5 @@
+<!-- Instructions and guidelines for AI coding agents working on the project. -->
+
 # DocLens implementation guidance
 
 - Use TypeScript for app, API, worker, and shared code.

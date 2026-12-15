@@ -1,3 +1,5 @@
+// backend/worker/tests/gemini-embeddings.test.ts ->	Tests embedding-related functionality.
+
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -9,9 +11,7 @@ function vector(value: number): number[] {
   return Array.from({ length: 768 }, () => value);
 }
 
-function fakeClient(
-  embed: EmbeddingClient["embedContent"],
-): EmbeddingClient {
+function fakeClient(embed: EmbeddingClient["embedContent"]): EmbeddingClient {
   return { embedContent: embed };
 }
 
@@ -65,10 +65,9 @@ test("rejects blank input", async () => {
     fakeClient(async () => ({ embeddings: [] })),
   );
 
-  await assert.rejects(
-    service.embedDocuments(["valid text", "  "]),
-    { message: "EMBEDDING_INPUT_EMPTY" },
-  );
+  await assert.rejects(service.embedDocuments(["valid text", "  "]), {
+    message: "EMBEDDING_INPUT_EMPTY",
+  });
 });
 
 test("rejects a response with the wrong number of vectors", async () => {
@@ -76,10 +75,9 @@ test("rejects a response with the wrong number of vectors", async () => {
     fakeClient(async () => ({ embeddings: [] })),
   );
 
-  await assert.rejects(
-    service.embedDocuments(["one"]),
-    { message: "EMBEDDING_RESPONSE_COUNT_MISMATCH" },
-  );
+  await assert.rejects(service.embedDocuments(["one"]), {
+    message: "EMBEDDING_RESPONSE_COUNT_MISMATCH",
+  });
 });
 
 test("rejects missing or incorrectly sized vectors", async () => {
@@ -87,19 +85,17 @@ test("rejects missing or incorrectly sized vectors", async () => {
     fakeClient(async () => ({ embeddings: [{}] })),
   );
 
-  await assert.rejects(
-    missing.embedDocuments(["one"]),
-    { message: "EMBEDDING_VECTOR_INVALID" },
-  );
+  await assert.rejects(missing.embedDocuments(["one"]), {
+    message: "EMBEDDING_VECTOR_INVALID",
+  });
 
   const incorrect = new GeminiEmbeddings(
     fakeClient(async () => ({ embeddings: [{ values: [1, 2, 3] }] })),
   );
 
-  await assert.rejects(
-    incorrect.embedDocuments(["one"]),
-    { message: "EMBEDDING_VECTOR_INVALID" },
-  );
+  await assert.rejects(incorrect.embedDocuments(["one"]), {
+    message: "EMBEDDING_VECTOR_INVALID",
+  });
 });
 
 test("rejects non-finite vector values", async () => {
@@ -110,10 +106,9 @@ test("rejects non-finite vector values", async () => {
     fakeClient(async () => ({ embeddings: [{ values }] })),
   );
 
-  await assert.rejects(
-    service.embedDocuments(["one"]),
-    { message: "EMBEDDING_VECTOR_INVALID" },
-  );
+  await assert.rejects(service.embedDocuments(["one"]), {
+    message: "EMBEDDING_VECTOR_INVALID",
+  });
 });
 
 test("rejects dimensions that do not match the database schema", () => {

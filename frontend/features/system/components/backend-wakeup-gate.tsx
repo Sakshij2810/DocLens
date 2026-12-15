@@ -1,5 +1,7 @@
 "use client";
 
+// frontend/features/system/components/backend-wakeup-gate.tsx ->	Handles the backend wake-up/loading experience when the Render backend is sleeping or unavailable.
+
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import {

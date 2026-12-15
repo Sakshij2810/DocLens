@@ -1,3 +1,5 @@
+// backend/api/src/auth/password.ts -> Handles password hashing and password verification using Node.js crypto and scrypt.
+
 import {
   randomBytes,
   scrypt as scryptCallback,

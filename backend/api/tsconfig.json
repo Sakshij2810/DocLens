@@ -1,3 +1,5 @@
+// backend/api/tsconfig.json -> Contains TypeScript compiler settings specific to the API.
+
 {
   "extends": "../tsconfig.base.json",
   "compilerOptions": { "outDir": "dist", "rootDir": "src", "types": ["node"] },
