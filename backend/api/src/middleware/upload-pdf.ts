@@ -5,6 +5,7 @@ import type { NextFunction, Request, Response } from "express";
 
 export const MAX_PDF_SIZE = 20 * 1024 * 1024;
 
+// Multer is Express middleware that handles multipart/form-data, which is commonly used for file uploads. It makes the uploaded file available through request.file.
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
@@ -22,6 +23,7 @@ const upload = multer({
   },
 });
 
+// This middleware validates the upload format and size; it does not authenticate the user, save the PDF permanently, extract its text, or create ingestion jobs. Those responsibilities belong elsewhere in the application.
 export function receivePdf(
   request: Request,
   response: Response,

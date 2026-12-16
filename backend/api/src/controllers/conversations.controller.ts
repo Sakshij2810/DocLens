@@ -3,6 +3,43 @@
 import type { Request, Response } from "express";
 import { pool } from "../config/db.js";
 
+/* FUNCTION listConversations(request, response): Fetch the authenticated user's conversations, including the most recent message from each conversation.
+
+    1. Get userId from authenticated request.
+
+    2. IF userId does not exist:
+           Return 401 - Authentication required.
+
+    3. Query the conversations table.
+
+    4. Select conversation details:
+           - Conversation ID
+           - Title
+           - Created timestamp
+           - Updated timestamp
+
+    5. For each conversation:
+
+           Find its latest message from the messages table.
+
+           Match messages using:
+               - conversation_id = conversation.id
+               - message.user_id = conversation.user_id
+
+           Sort messages by creation time, newest first.
+
+           Select only the latest message content.
+
+    6. Filter conversations:
+           - user_id must match authenticated user.
+
+    7. Sort conversations by updated_at, newest first.
+
+    8. Limit the result to 100 conversations.
+
+    9. Return 200 OK with the conversation list.
+    
+    */
 export async function listConversations(request: Request, response: Response) {
   const userId = request.userId;
   if (!userId)
@@ -25,6 +62,67 @@ export async function listConversations(request: Request, response: Response) {
   return response.json({ conversations: result.rows });
 }
 
+/* FUNCTION getConversation(request, response): Retrieve one conversation, all its messages, and the source citations associated with each message.
+
+    1. Get userId from authenticated request.
+
+    2. IF userId does not exist:
+           Return 401 - Authentication required.
+
+    3. Get conversationId from request parameters.
+
+    4. Query the conversations table using:
+           - Conversation ID
+           - Authenticated user ID
+
+    5. IF conversation does not exist:
+           Return 404 - Conversation not found.
+
+    6. Query the messages table.
+
+       Retrieve messages where:
+           - conversation_id = requested conversation ID
+           - user_id = authenticated user ID
+
+    7. For every message, retrieve its citations.
+
+       LEFT JOIN the citations table using:
+           - message_id
+           - matching user_id
+
+    8. JOIN document_versions using:
+           - Version ID
+           - Matching user ID
+           - Version status must be ready.
+
+    9. JOIN documents using:
+           - Document ID
+           - Matching user ID
+           - Document's active_version_id must match
+             the cited version ID.
+           - Document must not be deleted.
+           - Document status must be ready.
+
+   10. Retrieve citation information:
+           - Document ID
+           - Filename
+           - Starting page
+           - Ending page
+           - Supporting quote
+
+   11. Group citation records by message.
+
+   12. If a message has no valid citations:
+           Return an empty citation array.
+
+   13. Sort messages by creation time, oldest first.
+
+   14. Return 200 OK containing:
+           - Conversation details
+           - Complete ordered message history
+           - Citations associated with each message.
+           
+           */
 export async function getConversation(request: Request, response: Response) {
   const userId = request.userId;
   if (!userId)

@@ -1,5 +1,12 @@
 // backend/worker/src/db.ts ->	Configures the worker's PostgreSQL database connection.
 
+/*  
+Q. Why do API and worker have separate database connection pools?
+
+Because they run as separate processes and have different workloads. 
+The API handles incoming HTTP requests, while the worker performs background processing. 
+Each process needs its own connection pool, but both connect to the same PostgreSQL database.
+*/
 import "dotenv/config";
 import pg from "pg";
 import { z } from "zod";

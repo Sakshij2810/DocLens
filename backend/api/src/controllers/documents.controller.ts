@@ -30,6 +30,92 @@ function getSafeFilename(originalName: string): string | null {
   return filename;
 }
 
+/* FUNCTION uploadDocument(request, response): Accept a PDF, save it, create its database records, and enqueue background processing.
+
+    1. Get userId from authenticated request.
+
+    2. IF userId does not exist:
+           Return 401 - Authentication required.
+
+    3. Get uploaded file from request.
+
+    4. IF no file exists:
+           Return 400 - Choose a PDF.
+
+    5. Validate the uploaded file:
+           - File must not be empty.
+           - File must have a PDF signature (%PDF-).
+
+       IF validation fails:
+           Return 415 - Invalid PDF.
+
+    6. Sanitize the original filename.
+
+       IF filename is invalid:
+           Return 400 - Invalid filename.
+
+    7. Generate unique documentId and versionId.
+
+    8. Generate a unique storage key using versionId.
+
+    9. Calculate SHA-256 checksum of the PDF.
+
+    10. TRY:
+
+           Create the storage directory if it does not exist.
+
+           Save the PDF to disk using a unique filename.
+           Track that the file was successfully written.
+
+           Connect to PostgreSQL.
+
+           BEGIN TRANSACTION.
+
+           Insert document record:
+               - documentId
+               - userId
+               - filename
+               - file size
+               - checksum
+               - storage key
+               - status = processing
+
+           Insert document version:
+               - versionId
+               - documentId
+               - userId
+               - version number = 1
+               - status = queued
+
+           Create an ingestion job:
+               - versionId
+               - userId
+               - status = queued
+
+           Insert an outbox record for that job.
+
+           COMMIT TRANSACTION.
+
+           Return 202 Accepted:
+               - Document details
+               - Version details
+               - Processing status
+
+    11. CATCH error:
+
+           ROLLBACK database transaction.
+
+           IF PDF was already saved:
+               Attempt to delete the saved PDF.
+
+           Log the error.
+
+           Return 500 - Upload failed.
+
+    12. FINALLY:
+           Release database connection.
+           
+           */
 export async function uploadDocument(request: Request, response: Response) {
   const userId = getUserId(request);
   if (!userId) {
@@ -143,6 +229,53 @@ export async function uploadDocument(request: Request, response: Response) {
   }
 }
 
+/* FUNCTION listDocuments(request, response): Fetch all documents belonging to the authenticated user.
+
+    1. Get userId from authenticated request.
+
+    2. IF userId does not exist:
+           Return 401 - Authentication required.
+
+    3. TRY:
+
+           Query the documents table.
+
+           Retrieve:
+               - Document ID
+               - Filename
+               - MIME type
+               - File size
+               - Document status
+               - Creation and update timestamps
+
+           For each document:
+               Find its latest version using a subquery.
+
+               Retrieve latest version information:
+                   - Version number
+                   - Version status
+                   - Extraction quality
+                   - Searchable page count
+                   - Low-quality page count
+                   - Empty page count
+                   - Likely scanned page count
+                   - Total page count
+
+           Filter documents:
+               - user_id must match authenticated user.
+               - deleted_at must be NULL.
+
+           Sort documents by newest creation date first.
+
+           Return 200 OK with document list.
+
+    4. CATCH error:
+
+           Log the error.
+
+           Return 500 - Could not load documents.
+           
+           */
 export async function listDocuments(request: Request, response: Response) {
   const userId = getUserId(request);
   if (!userId) {
@@ -183,6 +316,43 @@ export async function listDocuments(request: Request, response: Response) {
   }
 }
 
+/* FUNCTION getDocument(request, response): Fetch details of one particular document.
+
+    1. Get userId from authenticated request.
+
+    2. IF userId does not exist:
+           Return 401 - Authentication required.
+
+    3. Get documentId from request parameters.
+
+    4. TRY:
+
+           Query the documents table.
+
+           Find the document where:
+               - Document ID matches requested ID.
+               - User ID matches authenticated user.
+               - deleted_at is NULL.
+
+           Also retrieve its latest version information:
+               - Version ID
+               - Version number
+               - Version status
+               - Extraction quality
+               - Page statistics
+
+           IF document does not exist:
+               Return 404 - Document not found.
+
+           Return 200 OK with document details.
+
+    5. CATCH error:
+
+           Log the error.
+
+           Return 500 - Could not load document.
+           
+           */
 export async function getDocument(request: Request, response: Response) {
   const userId = getUserId(request);
   if (!userId) {
@@ -230,6 +400,61 @@ export async function getDocument(request: Request, response: Response) {
   }
 }
 
+/* FUNCTION downloadDocument(request, response): Download or preview the original PDF.
+
+    1. Get userId from authenticated request.
+
+    2. IF userId does not exist:
+           Return 401 - Authentication required.
+
+    3. Get documentId from request parameters.
+
+    4. TRY:
+
+           Query the document using:
+               - Document ID
+               - Authenticated user ID
+               - deleted_at must be NULL.
+
+           Find the latest document version.
+
+           Retrieve its storage key and original filename.
+
+           IF document does not exist:
+               Return 404 - Document not found.
+
+           Construct the absolute PDF file path
+           using the storage directory and storage key.
+
+           Validate that the resolved path remains
+           inside the storage directory.
+
+           IF path is unsafe:
+               Return 404 - Document file not found.
+
+           IF request contains inline = 1:
+
+               Set response content type to application/pdf.
+
+               Set Content-Disposition to inline.
+
+               Send the PDF for browser preview.
+
+           ELSE:
+
+               Send the PDF as a file download
+               using the original filename.
+
+           IF file cannot be found:
+               Return 404 - Document file not found.
+
+    5. CATCH error:
+
+           Log the error.
+
+           Return 500 - Could not download document.
+           
+           */
 export async function downloadDocument(request: Request, response: Response) {
   const userId = getUserId(request);
   if (!userId) {
@@ -265,6 +490,7 @@ export async function downloadDocument(request: Request, response: Response) {
       return response.status(404).json({ error: "Document file not found." });
     }
 
+    // preview
     if (request.query.inline === "1") {
       response
         .type("application/pdf")
@@ -280,6 +506,7 @@ export async function downloadDocument(request: Request, response: Response) {
       });
     }
 
+    // download
     return response.download(filePath, document.filename, (error) => {
       if (error && !response.headersSent) {
         response.status(404).json({ error: "Document file not found." });
@@ -293,6 +520,83 @@ export async function downloadDocument(request: Request, response: Response) {
   }
 }
 
+/* FUNCTION deleteDocument(request, response): Permanently remove a document and its associated database records and original PDF files.
+
+    1. Get userId from authenticated request.
+
+    2. IF userId does not exist:
+           Return 401 - Authentication required.
+
+    3. Get documentId from request parameters.
+
+    4. Connect to PostgreSQL.
+
+    5. BEGIN TRANSACTION.
+
+    6. Find the document using:
+           - Document ID
+           - Authenticated user ID
+           - deleted_at must be NULL.
+
+       Lock the document row using FOR UPDATE.
+
+    7. IF document does not exist:
+           ROLLBACK.
+           Return 404 - Document not found.
+
+    8. Retrieve storage keys of all document versions.
+
+    9. Collect all unique storage keys:
+           - Document's storage key.
+           - Every version's storage key.
+
+   10. Delete the document record from the database.
+
+       Database cascade rules remove related records:
+           - Document versions
+           - Pages
+           - Chunks
+           - Ingestion jobs
+           - Citations
+
+   11. COMMIT TRANSACTION.
+
+   12. After successful database commit:
+
+           FOR EACH storage key:
+
+               Construct the absolute file path.
+
+               Validate that the path remains
+               inside the storage directory.
+
+               IF path is unsafe:
+                   Log and skip the file.
+
+               ELSE:
+                   Attempt to delete the PDF.
+
+                   IF file does not exist:
+                       Ignore the error.
+
+                   IF another deletion error occurs:
+                       Log the error.
+
+   13. Return 204 No Content.
+
+   14. CATCH error:
+
+           Attempt ROLLBACK.
+
+           Log the error.
+
+           Return 500 - Document deletion failed.
+
+   15. FINALLY:
+
+           Release database connection.
+           
+           */
 export async function deleteDocument(request: Request, response: Response) {
   const userId = getUserId(request);
 
