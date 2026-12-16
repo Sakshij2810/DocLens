@@ -33,6 +33,7 @@ interface ProcessingDependencies {
   embeddings: GeminiEmbeddings;
 }
 
+// markProcessing() -> Claims the ingestion job and marks its document version as processing.
 async function markProcessing(
   pool: Pool,
   ingestionJobId: string,
@@ -79,6 +80,7 @@ async function markProcessing(
   return result.rows[0];
 }
 
+// persistExtraction() -> Saves extracted PDF pages, chunks, embeddings and extraction statistics into PostgreSQL.
 async function persistExtraction(
   client: PoolClient,
   record: IngestionRecord,
@@ -182,6 +184,7 @@ async function persistExtraction(
   );
 }
 
+// activateVersion() -> Activates a successfully processed document version and marks the ingestion job completed.
 async function activateVersion(
   client: PoolClient,
   record: IngestionRecord,
@@ -272,6 +275,44 @@ async function activateVersion(
     throw new Error("INGESTION_LEASE_LOST");
   }
 }
+
+/* processIngestionJob() : Role: Coordinates the complete ingestion workflow by calling all the above functions and handling errors.
+
+
+Step	Pseudocode	Working and role
+
+1	Receive BullMQ job and dependencies.	Gets the ingestion job ID, PostgreSQL pool and embedding service.
+2	Call markProcessing().	Attempts to claim the job in PostgreSQL.
+3	If no job is claimed, check its current database state.	Determines whether it is already completed, failed, processing or unavailable.
+4	Return if the job is missing, completed or failed.	Avoids processing a job that no longer needs work.
+5	Throw an error if an active lease or unavailable state exists.	Prevents acknowledging a delivery while PostgreSQL still has an active processing lease.
+6	Initialize leaseLost.	Tracks whether this worker has lost ownership of the job.
+7	Start a heartbeat every 30 seconds.	Updates locked_at so the system knows the worker is still alive.
+8	Check heartbeat update results.	Marks the lease as lost if the update fails or no matching job is updated.
+9	Resolve the storage directory.	Gets the absolute path of the PDF storage location.
+10	Validate the storage path.	Prevents path traversal outside the configured upload directory.
+11	Read the PDF file.	Loads the uploaded PDF into a buffer.
+12	Call extractPdf().	Extracts text and page-level information from the PDF.
+13	Validate extracted text.	Rejects PDFs with insufficient extractable text, including unsupported scanned PDFs.
+14	Call chunkPdf().	Splits extracted content into smaller sections suitable for retrieval.
+15	Check whether chunks exist.	Rejects PDFs without searchable content.
+16	Call embedDocuments().	Sends chunk text to Gemini to generate vector embeddings.
+17	Validate the embedding count.	Ensures every chunk has a corresponding vector.
+18	Check leaseLost.	Stops processing if the worker no longer owns the job.
+19	Get a PostgreSQL connection.	Prepares to persist the extracted content.
+20	Begin a database transaction.	Groups the persistence and activation operations together.
+21	Call persistExtraction().	Saves pages, chunks, embeddings and extraction statistics.
+22	Call activateVersion().	Activates the new version and marks the job completed.
+23	Commit the transaction.	Makes the database changes permanent.
+24	Roll back if persistence or activation fails.	Prevents partially committed extraction and activation changes.
+25	Handle ingestion errors.	Extracts an error code for logging and retry handling.
+26	Check whether the lease was lost.	Avoids changing job state through the failure handler when this worker no longer owns the lease.
+27	Identify permanent errors.	Recognizes errors that should not be retried, such as unsupported scanned PDFs or invalid storage paths.
+28	Call failIngestionJob().	Updates job/version/document state and schedules a retry when appropriate.
+29	Rethrow the error.	Lets BullMQ know that processing failed.
+30	Clear the heartbeat interval.	Stops periodic lease renewal when processing ends.
+
+*/
 
 export async function processIngestionJob(
   job: Job<IngestionJobData>,

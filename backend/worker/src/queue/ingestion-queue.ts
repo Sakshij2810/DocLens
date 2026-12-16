@@ -28,6 +28,26 @@ export interface LeaseRecoveryResult {
 /**
  * Recover jobs whose PostgreSQL worker lease expired.
  * PostgreSQL remains authoritative; the outbox republishes recovered jobs.
+ * 
+ * 
+ * 
+ * recoverExpiredJobs()
+Step	Pseudocode responsibility
+
+1	Connect to PostgreSQL.
+2	Start a transaction.
+3	Find expired jobs with exhausted attempts.
+4	Mark those ingestion jobs as failed.
+5	Mark their document versions as failed.
+6	Update parent document status while preserving an active version.
+7	Find expired jobs that still have attempts remaining.
+8	Change their status back to queued.
+9	Reset the corresponding document versions.
+10	Reset outbox records and increment delivery generation.
+11	Update parent document status.
+12	Commit the transaction.
+13	Return failed and requeued counts.
+14	Roll back on errors and release the connection.
  */
 export async function recoverExpiredJobs(
   pool: Pool,
@@ -188,6 +208,26 @@ export async function recoverExpiredJobs(
     client.release();
   }
 }
+
+/* claimNextJob()
+
+Step	Pseudocode responsibility
+
+
+1	Connect to PostgreSQL.
+2	Start a transaction.
+3	Mark expired jobs with exhausted attempts as failed.
+4	Find one eligible queued or expired job.
+5	Lock the selected row using SKIP LOCKED.
+6	Change the job status to processing.
+7	Increment the attempt counter.
+8	Assign the worker ID and lease timestamp.
+9	Update the document version status.
+10	Update the parent document status if it has no active version.
+11	Commit the transaction.
+12	Return the claimed job, or null if none is available. 
+
+*/
 
 export async function claimNextJob(
   pool: Pool,
